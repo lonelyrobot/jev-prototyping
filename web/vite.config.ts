@@ -6,7 +6,7 @@ export default defineConfig({
   server: {
     // Same origin for the browser, so the API doesn't need CORS.
     proxy: {
-      '/color': process.env.COLOR_API_URL ?? 'http://localhost:5000',
+      '/category': process.env.COLOR_API_URL ?? 'http://localhost:5000',
     },
   },
   test: {

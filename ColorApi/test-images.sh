@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the API, uploads every test-files/<color>.jpg and checks that Jev picks <color>.
+# Starts the API, uploads every test-files/<category>.jpg and checks that Jev picks <category>.
 # Usage:  ./test-images.sh
 # Requires curl and jq. Makes one TypeSafe API call per image.
 # Exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
@@ -32,7 +32,7 @@ for _ in $(seq 1 60); do
     if ! kill -0 "$server_pid" 2>/dev/null; then
         break
     fi
-    if curl -s -o /dev/null "$url/color"; then
+    if curl -s -o /dev/null "$url/category"; then
         ready=true
         break
     fi
@@ -53,7 +53,7 @@ for image in test-files/*.jpg; do
     expected=$(basename "$image" .jpg)
 
     body=$(mktemp)
-    status=$(curl -s -o "$body" -w '%{http_code}' -F "image=@$image" "$url/color")
+    status=$(curl -s -o "$body" -w '%{http_code}' -F "image=@$image" "$url/category")
 
     if [ "$status" = 200 ]; then
         actual=$(jq -r .closest "$body")
@@ -69,7 +69,7 @@ for image in test-files/*.jpg; do
     fi
     rm -f "$body"
 
-    printf '%-5s  %-7s  %s\n' "$result" "$expected" "$detail"
+    printf '%-5s  %-14s  %s\n' "$result" "$expected" "$detail"
 
     if [ "$result" = PASS ]; then
         passed=$((passed + 1))

@@ -1,5 +1,5 @@
-// ColorApi — an API that asks Jev which of the 8 classic crayon colors an image is closest to.
-// Usage:   dotnet run, then: curl -F "image=@path/to/image.jpg" <server-url>/color
+// ColorApi — an API that asks Jev which of 7 store categories the item in an image belongs to.
+// Usage:   dotnet run, then: curl -F "image=@path/to/image.jpg" <server-url>/category
 // Env:     TYPESAFE_API_KEY (from the environment or a .env file)
 
 using DotNetEnv;
@@ -16,13 +16,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 20 * 1024 * 1024);
 builder.Services.AddSingleton(_ => new TypeSafeClient(apiKey));
 if (builder.Environment.IsEnvironment("E2E"))
-    builder.Services.AddSingleton<IColorClassifier, StubClassifier>(); // for the Playwright tests
+    builder.Services.AddSingleton<IImageClassifier, StubClassifier>(); // for the Playwright tests
 else
-    builder.Services.AddSingleton<IColorClassifier, JevClassifier>();
+    builder.Services.AddSingleton<IImageClassifier, JevClassifier>();
 
 var app = builder.Build();
 
-app.MapPost("/color", async (IFormFile image, IColorClassifier classifier, ILogger<Program> log, CancellationToken cancellationToken) =>
+app.MapPost("/category", async (IFormFile image, IImageClassifier classifier, ILogger<Program> log, CancellationToken cancellationToken) =>
 {
     try
     {

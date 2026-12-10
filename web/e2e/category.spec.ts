@@ -34,11 +34,11 @@ test('a valid image shows the stub result from the API', async ({ page }) => {
   await dropGeneratedImage(page, 400, 400)
 
   const results = page.getByRole('region', { name: 'Results' })
-  await expect(results.getByRole('heading', { name: 'Green' })).toBeVisible()
+  await expect(results.getByRole('heading', { name: 'Electronics' })).toBeVisible()
   await expect(results.getByText('75% confidence')).toBeVisible()
-  await expect(results.getByRole('listitem')).toHaveCount(8)
+  await expect(results.getByRole('listitem')).toHaveCount(7)
   // StubClassifier returns these unsorted, so this also checks the API's sorting.
-  await expect(results.getByRole('listitem').first()).toContainText('Green')
+  await expect(results.getByRole('listitem').first()).toContainText('Electronics')
   await expect(page.getByRole('img', { name: 'Your upload' })).toBeVisible()
 })
 

@@ -151,12 +151,16 @@ h1 {
   color: var(--muted);
 }
 
-.swatch {
+.badge {
+  display: grid;
   flex: none;
+  place-items: center;
   width: 56px;
   height: 56px;
-  border: 1px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: 8px;
+  font-size: 1.75rem;
+  line-height: 1;
 }
 
 .bars {
@@ -170,7 +174,7 @@ h1 {
 
 .bars li {
   display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) 40px;
+  grid-template-columns: 112px minmax(0, 1fr) 40px;
   gap: 8px;
   align-items: center;
 }

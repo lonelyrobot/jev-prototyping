@@ -1,12 +1,12 @@
-export interface ColorProbability {
-  color: string
+export interface CategoryProbability {
+  category: string
   probability: number
 }
 
-export interface ColorResult {
+export interface CategoryResult {
   closest: string
   confidence: number
-  probabilities: ColorProbability[]
+  probabilities: CategoryProbability[]
 }
 
 // These duplicate the server's limits to avoid wasted requests. The server stays the authority:
@@ -25,13 +25,13 @@ export function validateFile(file: File): string | null {
   return null
 }
 
-export async function classify(file: File, signal: AbortSignal): Promise<ColorResult> {
+export async function classify(file: File, signal: AbortSignal): Promise<CategoryResult> {
   const form = new FormData()
   form.append('image', file)
 
   let response: Response
   try {
-    response = await fetch('/color', { method: 'POST', body: form, signal })
+    response = await fetch('/category', { method: 'POST', body: form, signal })
   } catch (error) {
     if (signal.aborted) throw error
     throw new ClassifyError(UNREACHABLE)
@@ -40,7 +40,7 @@ export async function classify(file: File, signal: AbortSignal): Promise<ColorRe
   if (!response.ok) throw new ClassifyError(await errorMessage(response))
 
   try {
-    return (await response.json()) as ColorResult
+    return (await response.json()) as CategoryResult
   } catch (error) {
     if (signal.aborted) throw error
     throw new ClassifyError(UNREACHABLE)
@@ -55,7 +55,7 @@ async function errorMessage(response: Response): Promise<string> {
       return 'Image is over the 20 MiB limit.'
     case 502:
       // The API's own 502 has a problem body. A proxy also returns 502 when the API is down.
-      return (await readDetail(response)) ? 'The color model is unavailable. Try again.' : UNREACHABLE
+      return (await readDetail(response)) ? 'The classifier is unavailable. Try again.' : UNREACHABLE
     default:
       return UNREACHABLE
   }

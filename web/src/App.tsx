@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { classify, ClassifyError, validateFile, type ColorResult } from './api'
+import { classify, ClassifyError, validateFile, type CategoryResult } from './api'
 import DropZone from './DropZone'
 import Results from './Results'
 import './App.css'
@@ -7,7 +7,7 @@ import './App.css'
 type State =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'success'; result: ColorResult }
+  | { status: 'success'; result: CategoryResult }
   | { status: 'error'; message: string }
 
 export default function App() {
@@ -57,8 +57,8 @@ export default function App() {
 
   return (
     <main>
-      <h1>Crayon Color Match</h1>
-      <p className="intro">Find out which of 8 classic crayon colors an image is closest to.</p>
+      <h1>Item Category Match</h1>
+      <p className="intro">Find out which of 7 store categories the item in an image belongs to.</p>
 
       <DropZone onFiles={handleFiles} />
 
@@ -74,7 +74,7 @@ export default function App() {
           {previewUrl && <img className="preview" src={previewUrl} alt="Your upload" />}
           {state.status === 'loading' && (
             <p className="loading" role="status">
-              Checking the color…
+              Checking the item…
             </p>
           )}
           {state.status === 'success' && <Results result={state.result} />}

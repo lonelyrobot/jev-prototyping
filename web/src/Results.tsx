@@ -1,15 +1,17 @@
-import type { ColorResult } from './api'
-import { colorInfo } from './colors'
+import type { CategoryResult } from './api'
+import { categoryInfo } from './categories'
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
 
-export default function Results({ result }: { result: ColorResult }) {
-  const closest = colorInfo(result.closest)
+export default function Results({ result }: { result: CategoryResult }) {
+  const closest = categoryInfo(result.closest)
 
   return (
     <section className="results" aria-label="Results">
       <div className="closest">
-        <span className="swatch" style={{ background: closest.swatch }} />
+        <span className="badge" style={{ borderColor: closest.accent }} aria-hidden="true">
+          {closest.icon}
+        </span>
         <div>
           <h2>{closest.label}</h2>
           <p>{percent(result.confidence)} confidence</p>
@@ -18,15 +20,15 @@ export default function Results({ result }: { result: ColorResult }) {
 
       {/* The API sorts these highest first. */}
       <ul className="bars">
-        {result.probabilities.map(({ color, probability }) => {
-          const info = colorInfo(color)
+        {result.probabilities.map(({ category, probability }) => {
+          const info = categoryInfo(category)
           return (
-            <li key={color}>
+            <li key={category}>
               <span className="bar-label">{info.label}</span>
               <span className="bar-track">
                 <span
                   className="bar-fill"
-                  style={{ width: percent(probability), background: info.swatch }}
+                  style={{ width: percent(probability), background: info.accent }}
                 />
               </span>
               <span className="bar-value">{percent(probability)}</span>

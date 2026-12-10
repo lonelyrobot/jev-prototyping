@@ -8,16 +8,16 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 
-public class FakeClassifier : IColorClassifier
+public class FakeClassifier : IImageClassifier
 {
     public byte[]? Received { get; private set; }
     public Exception? ThrowOnCall { get; set; }
 
-    public ColorResult Result { get; set; } = new("red", 0.9,
+    public CategoryResult Result { get; set; } = new("books", 0.9,
     [
-        new("blue", 0.02),
-        new("red", 0.9),
-        new("orange", 0.08),
+        new("decor", 0.02),
+        new("books", 0.9),
+        new("art_office", 0.08),
     ]);
 
     public void Reset()
@@ -26,7 +26,7 @@ public class FakeClassifier : IColorClassifier
         ThrowOnCall = null;
     }
 
-    public Task<ColorResult> ClassifyAsync(byte[] png, CancellationToken cancellationToken)
+    public Task<CategoryResult> ClassifyAsync(byte[] png, CancellationToken cancellationToken)
     {
         Received = png;
         return ThrowOnCall is null ? Task.FromResult(Result) : throw ThrowOnCall;
@@ -44,16 +44,16 @@ public class ColorApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureTestServices(s => s.AddSingleton<IColorClassifier>(Classifier));
+        builder.ConfigureTestServices(s => s.AddSingleton<IImageClassifier>(Classifier));
     }
 }
 
-public class ColorEndpointTests : IClassFixture<ColorApiFactory>
+public class CategoryEndpointTests : IClassFixture<ColorApiFactory>
 {
     private readonly FakeClassifier _classifier;
     private readonly HttpClient _client;
 
-    public ColorEndpointTests(ColorApiFactory factory)
+    public CategoryEndpointTests(ColorApiFactory factory)
     {
         _classifier = factory.Classifier;
         _classifier.Reset();
@@ -65,7 +65,7 @@ public class ColorEndpointTests : IClassFixture<ColorApiFactory>
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
         var form = new MultipartFormDataContent { { file, fieldName, "upload.bin" } };
-        return _client.PostAsync("/color", form);
+        return _client.PostAsync("/category", form);
     }
 
     [Fact]
@@ -75,10 +75,10 @@ public class ColorEndpointTests : IClassFixture<ColorApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("red", json.RootElement.GetProperty("closest").GetString());
+        Assert.Equal("books", json.RootElement.GetProperty("closest").GetString());
         Assert.Equal(0.9, json.RootElement.GetProperty("confidence").GetDouble());
         var first = json.RootElement.GetProperty("probabilities")[0];
-        Assert.Equal("red", first.GetProperty("color").GetString());
+        Assert.Equal("books", first.GetProperty("category").GetString());
         Assert.Equal(0.9, first.GetProperty("probability").GetDouble());
     }
 
@@ -88,9 +88,9 @@ public class ColorEndpointTests : IClassFixture<ColorApiFactory>
         var response = await Upload(TestImages.Create(400, 300));
 
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var colors = json.RootElement.GetProperty("probabilities").EnumerateArray()
-            .Select(p => p.GetProperty("color").GetString());
-        Assert.Equal(["red", "orange", "blue"], colors);
+        var categories = json.RootElement.GetProperty("probabilities").EnumerateArray()
+            .Select(p => p.GetProperty("category").GetString());
+        Assert.Equal(["books", "art_office", "decor"], categories);
     }
 
     [Fact]

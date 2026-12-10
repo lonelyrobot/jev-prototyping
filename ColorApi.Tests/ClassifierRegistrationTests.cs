@@ -8,11 +8,11 @@ public class ClassifierRegistrationTests
     public ClassifierRegistrationTests() =>
         Environment.SetEnvironmentVariable("TYPESAFE_API_KEY", "test-key");
 
-    private static IColorClassifier Resolve(string environment)
+    private static IImageClassifier Resolve(string environment)
     {
         using var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder(b => b.UseEnvironment(environment));
-        return factory.Services.GetRequiredService<IColorClassifier>();
+        return factory.Services.GetRequiredService<IImageClassifier>();
     }
 
     [Theory]
