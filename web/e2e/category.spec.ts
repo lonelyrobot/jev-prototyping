@@ -26,11 +26,15 @@ async function dropGeneratedImage(page: Page, width: number, height: number) {
   await zone.dispatchEvent('drop', { dataTransfer })
 }
 
-test.beforeEach(async ({ page }) => {
+// The API's stub auth signs every local request in as this allowed user.
+async function openSignedIn(page: Page) {
   await page.goto('/')
-})
+  await expect(page.getByText('stub-user@example.com')).toBeVisible()
+  await expect(page.locator('.drop-zone')).toBeVisible()
+}
 
 test('a valid image shows the stub result from the API', async ({ page }) => {
+  await openSignedIn(page)
   await dropGeneratedImage(page, 400, 400)
 
   const results = page.getByRole('region', { name: 'Results' })
@@ -43,8 +47,19 @@ test('a valid image shows the stub result from the API', async ({ page }) => {
 })
 
 test('an image the API rejects shows its aspect-ratio message', async ({ page }) => {
+  await openSignedIn(page)
   await dropGeneratedImage(page, 2000, 100)
 
   await expect(page.getByRole('alert')).toContainText('Aspect ratio too extreme')
   await expect(page.getByRole('region', { name: 'Results' })).toHaveCount(0)
+})
+
+test('signed out, the page offers Google sign-in instead of the drop zone', async ({ page }) => {
+  // Stub auth always signs in, so the signed-out answer is faked in the browser.
+  await page.route('**/auth/me', (route) => route.fulfill({ status: 401 }))
+  await page.goto('/')
+
+  const signIn = page.getByRole('link', { name: 'Sign in with Google' })
+  await expect(signIn).toHaveAttribute('href', '/auth/login')
+  await expect(page.locator('.drop-zone')).toHaveCount(0)
 })

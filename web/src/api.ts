@@ -14,9 +14,53 @@ export interface CategoryResult {
 export const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp']
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
-const UNREACHABLE = "Couldn't reach the API. Is it running?"
+export interface Session {
+  email: string | null
+  allowed: boolean
+}
+
+export const UNREACHABLE = "Couldn't reach the API. Is it running?"
 
 export class ClassifyError extends Error {}
+
+// The session cookie expired or was cleared, so the user has to sign in again.
+export class SignedOutError extends ClassifyError {
+  constructor() {
+    super('Your session has ended. Sign in again.')
+  }
+}
+
+// Returns null when signed out.
+export async function getSession(signal: AbortSignal): Promise<Session | null> {
+  let response: Response
+  try {
+    response = await fetch('/auth/me', { signal })
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new ClassifyError(UNREACHABLE)
+  }
+
+  if (response.status === 401) return null
+  if (!response.ok) throw new ClassifyError(UNREACHABLE)
+
+  try {
+    return (await response.json()) as Session
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new ClassifyError(UNREACHABLE)
+  }
+}
+
+export async function signOut(): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch('/auth/logout', { method: 'POST' })
+  } catch {
+    throw new ClassifyError(UNREACHABLE)
+  }
+  // 401 means the session had already ended.
+  if (!response.ok && response.status !== 401) throw new ClassifyError(UNREACHABLE)
+}
 
 // Returns a message if the file shouldn't be uploaded.
 export function validateFile(file: File): string | null {
@@ -37,6 +81,7 @@ export async function classify(file: File, signal: AbortSignal): Promise<Categor
     throw new ClassifyError(UNREACHABLE)
   }
 
+  if (response.status === 401) throw new SignedOutError()
   if (!response.ok) throw new ClassifyError(await errorMessage(response))
 
   try {
@@ -51,6 +96,8 @@ async function errorMessage(response: Response): Promise<string> {
   switch (response.status) {
     case 400:
       return (await readDetail(response)) ?? "That image couldn't be read."
+    case 403:
+      return "This account isn't allowed to use the classifier."
     case 413:
       return 'Image is over the 20 MiB limit.'
     case 502:

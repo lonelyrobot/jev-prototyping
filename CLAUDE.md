@@ -4,24 +4,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-ColorApi is a prototype .NET 10 Minimal API. Its one endpoint, `POST /category`, sends an uploaded image to TypeSafe's Jev model and returns which of 7 store categories the item in it belongs to, along with the probability for each category, as JSON. The code is in `ColorApi/`, and the unit tests are in `ColorApi.Tests/`. `web/` is a React SPA for trying the API: drop in an image and see the results. It shares only the HTTP contract with the API, so it can move to its own repo later with `git subtree split --prefix=web`.
+ColorApi is a prototype .NET 10 Minimal API. Its main endpoint, `POST /category`, sends an uploaded image to TypeSafe's Jev model and returns which of 7 store categories the item in it belongs to, along with the probability for each category, as JSON. Only signed-in Google accounts on an allowlist can use it. The code is in `ColorApi/`, and the unit tests are in `ColorApi.Tests/`. `web/` is a React SPA for trying the API: sign in, drop in an image and see the results. It shares only the HTTP contract with the API, so it can move to its own repo later with `git subtree split --prefix=web`.
 
 ## Commands
 
-Run these from the repo root. `dotnet run` and `test-images.sh` need `TYPESAFE_API_KEY`, set in the environment or in a `.env` file; a real environment variable takes precedence.
+Run these from the repo root. `dotnet run` needs `TYPESAFE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `AUTH_ALLOWED_EMAILS` (comma-separated), set in the environment or in a `.env` file; a real environment variable takes precedence. `test-images.sh` only needs `TYPESAFE_API_KEY`.
 
 ```bash
 dotnet build ColorApi           # no API call
 dotnet test ColorApi.Tests      # unit tests; no API key or API calls
-dotnet run --project ColorApi   # start the API, then upload an image (one API call):
-curl -F "image=@ColorApi/test-files/books.jpg" http://localhost:5000/category
+dotnet run --project ColorApi   # start the API; uploads need a signed-in session, so use the UI
 ColorApi/test-images.sh         # start the API and run all test images (one API call per image, currently 7)
 
 npm --prefix web install          # first run only
 (cd web && npx playwright install chromium)   # first run only, for test:e2e
 npm --prefix web run dev          # start the UI; each image dropped makes one API call
 npm --prefix web test             # component tests; no API key or API calls
-npm --prefix web run test:e2e     # real UI and API with a stub classifier; no API key or credits
+npm --prefix web run test:e2e     # real UI and API with stub auth and classifier; no API key or credits
 npm --prefix web run build        # type-check and build
 npm --prefix web run lint         # lint the UI; lint:fix applies automatic fixes
 ```
@@ -39,28 +38,43 @@ dotnet run --project ColorApi --urls http://localhost:5098
 COLOR_API_URL=http://localhost:5098 npm --prefix web run dev
 ```
 
+Google only redirects back to registered URIs, so the Google OAuth client must list `http://localhost:<ui-port>/signin-oidc` for the port Vite runs on (5173 by default).
+
 ## How it works
 
 - **`Program.cs`:** startup and the endpoint. It runs `ImagePreparer`, calls the classifier, sorts the probabilities and maps errors to HTTP statuses.
+- **`Auth.cs`:** sign-in and access. Google OIDC (authorization code, `openid email` scopes) signs the user into an 8-hour session cookie. The `AllowedUser` policy requires a verified email on `AUTH_ALLOWED_EMAILS`, compared case-insensitively, and is checked on every request. Signed-out requests get 401 and unlisted users 403, never a redirect. It also maps `/auth/login`, `/auth/me`, `/auth/logout` and `/health`.
+- **`StubAuthHandler.cs`:** signs loopback requests in as a fixed allowed user, so local test runs need no Google login.
 - **`ImagePreparer.cs`:** treats uploads as untrusted. It checks the format and pixel count before decoding, auto-orients the image (Jev ignores EXIF), scales it to 280–1,568 px per side, and re-encodes it as PNG. It throws `BadImageException` if the aspect ratio is too extreme to fit both limits.
 - **`JevClassifier.cs`:** implements `IImageClassifier`. It attaches the image to `RequestOptions`, asks a single Choice question listing the categories, and sends it to the pinned model (`Model` constant). It converts `TypeSafeApiException` to `ClassifierException`.
-
 - **`StubClassifier.cs`:** returns a fixed result. `Program.cs` registers it instead of `JevClassifier` only when `ASPNETCORE_ENVIRONMENT=E2E`.
-- **`web/`:** `App.tsx` holds the state, `api.ts` the request and error messages, and `DropZone.tsx` and `Results.tsx` the UI. In development, Vite proxies `/category` to the API (`COLOR_API_URL`), so the API needs no CORS.
+- **`web/`:** `App.tsx` checks the session and shows the signed-out, not-allowed or signed-in view. `Classifier.tsx` holds the upload state, `api.ts` the requests and error messages, and `DropZone.tsx` and `Results.tsx` the UI. In development, Vite proxies `/category`, `/auth` and `/signin-oidc` to the API (`COLOR_API_URL`), so the API needs no CORS and the cookie is same-origin.
 
-HTTP statuses: 200 ok, 400 bad image, 413 upload over 20 MiB, 502 TypeSafe API error (details are only logged). A missing API key stops the app at startup. `test-images.sh` exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
+Each environment gets this sign-in and classifier. They're matched by exact name, so any other name gets Google.
+
+| `ASPNETCORE_ENVIRONMENT` | Sign-in | Classifier | Used by |
+|---|---|---|---|
+| Production, Development | Google | Jev | Real use |
+| `E2E` | Stub | Stub | Playwright |
+| `ImageCheck` | Stub | Jev | `test-images.sh` |
+| `Testing` | `TestAuthHandler` from the tests | Fake | Unit tests |
+
+Never deploy with `E2E` or `ImageCheck`.
+
+HTTP statuses: 200 ok, 400 bad image, 401 signed out, 403 not on the allowlist or email unverified, 413 upload over 20 MiB, 502 TypeSafe API error (details are only logged). A missing API key or Google setting stops the app at startup. `test-images.sh` exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
 
 ## Testing
 
-- **Unit tests:** these replace `IImageClassifier` with `FakeClassifier` through `WebApplicationFactory`, so they never call TypeSafe. They generate images in memory and don't use `test-files/`.
-- **`test-images.sh`:** the only check of real Jev behavior, so results depend on the model. It needs `curl` and `jq`, and uses port 5099 unless `COLOR_TEST_PORT` is set.
-- **Component tests (`web/src/App.test.tsx`):** these mock `fetch`, so they can't catch a contract mismatch with the API.
-- **Playwright (`web/e2e/`):** real UI, Vite proxy and API, with `StubClassifier` and a dummy key. It uses ports 5097 and 5174 and never reuses a running server, so it fails if either port is in use. Drops are simulated, because Playwright can't drag from the operating system.
-- **Upload size limit:** this is a Kestrel setting that `WebApplicationFactory`'s test server doesn't apply, so unit tests can't cover it.
+- **Unit tests:** these replace `IImageClassifier` with `FakeClassifier` through `WebApplicationFactory`, so they never call TypeSafe. They generate images in memory and don't use `test-files/`. `TestAuthHandler` signs requests in from the `X-Test-Email` header, while challenges and forbids still go through the app's cookie rules, so the 401/403 behavior is what's tested. `ColorApiFactory.CreateSignedInClient()` is an allowed user. Settings are passed with `UseSetting`, not environment variables, because tests run in parallel.
+- **`test-images.sh`:** the only check of real Jev behavior, so results depend on the model. It runs in `ImageCheck`, needs `curl` and `jq`, and uses port 5099 unless `COLOR_TEST_PORT` is set.
+- **Component tests (`web/src/App.test.tsx`):** these mock `fetch`, routed by URL, so they can't catch a contract mismatch with the API.
+- **Playwright (`web/e2e/`):** real UI, Vite proxy and API, with stub auth, `StubClassifier` and a dummy key. It uses ports 5097 and 5174 and never reuses a running server, so it fails if either port is in use. Drops are simulated, because Playwright can't drag from the operating system. The signed-out view is tested by faking `/auth/me` with `page.route`.
+- **Not covered automatically:** the real Google round trip and the upload size limit, a Kestrel setting that `WebApplicationFactory`'s test server doesn't apply.
 
 ## Changes that span files
 
 - **Response format:** `test-images.sh` reads `.closest` and `.confidence` from the JSON, and the endpoint tests check the same fields. `web/src/api.ts` and the Playwright tests also depend on them. Renaming a `CategoryResult` property can break all of these. Changing the route also means updating `web/vite.config.ts`.
+- **Auth routes:** `web/src/api.ts` calls `/auth/me` (`{email, allowed}`, or 401) and `/auth/logout`, links to `/auth/login`, and treats a 401 from `/category` as an ended session. `web/vite.config.ts` proxies `/auth` and `/signin-oidc`, and `StubAuthHandler.Email` appears in the Playwright tests.
 - **Category options:** the script compares each image's filename to the pick, so `test-files/<category>.jpg` must match the option key in the `ChoiceQuestion` dictionary. Only `.jpg` files are picked up. `web/src/categories.ts` has the label, icon and accent color for each key, and unknown keys fall back to the raw key.
 - **Upload limits:** the accepted formats and the 20 MiB limit are duplicated in `web/src/api.ts`. The server is the authority.
 - **502 messages:** `web/src/api.ts` treats a 502 with a problem `detail` as a model error, and any other 502 as an unreachable API, because Vite's proxy returns 502 when the API is down. Keep the `detail` in the API's 502 response.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts the API, uploads every test-files/<category>.jpg and checks that Jev picks <category>.
 # Usage:  ./test-images.sh
-# Requires curl and jq. Makes one TypeSafe API call per image.
+# Requires curl and jq. Makes one TypeSafe API call per image. Needs no Google settings.
 # Exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
 
 set -u
@@ -16,7 +16,8 @@ port=${COLOR_TEST_PORT:-5099}
 url="http://127.0.0.1:$port"
 server_log=$(mktemp)
 
-dotnet run --no-build --no-launch-profile --urls "$url" >"$server_log" 2>&1 &
+# ImageCheck signs local requests in as a stub user, so this needs no Google login. Jev is still real.
+ASPNETCORE_ENVIRONMENT=ImageCheck dotnet run --no-build --no-launch-profile --urls "$url" >"$server_log" 2>&1 &
 server_pid=$!
 
 cleanup() {

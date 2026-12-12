@@ -1,84 +1,123 @@
-import { useEffect, useRef, useState } from 'react'
-import { classify, ClassifyError, validateFile, type CategoryResult } from './api'
-import DropZone from './DropZone'
-import Results from './Results'
+import { useEffect, useState } from 'react'
+import { ClassifyError, getSession, signOut, UNREACHABLE } from './api'
+import Classifier from './Classifier'
 import './App.css'
 
-type State =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'success'; result: CategoryResult }
+type View =
+  | { status: 'checking' }
   | { status: 'error'; message: string }
+  | { status: 'signed-out'; message?: string }
+  | { status: 'not-allowed'; email: string | null }
+  | { status: 'ready'; email: string | null }
+
+// Asks the API who's signed in. Never rejects, except when aborted.
+async function loadView(signal: AbortSignal): Promise<View> {
+  try {
+    const session = await getSession(signal)
+    if (!session) return { status: 'signed-out' }
+    return session.allowed
+      ? { status: 'ready', email: session.email }
+      : { status: 'not-allowed', email: session.email }
+  } catch (error) {
+    if (signal.aborted) throw error
+    return { status: 'error', message: error instanceof ClassifyError ? error.message : UNREACHABLE }
+  }
+}
 
 export default function App() {
-  const [state, setState] = useState<State>({ status: 'idle' })
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [notice, setNotice] = useState<string | null>(null)
-  const inFlight = useRef<AbortController | null>(null)
+  const [view, setView] = useState<View>({ status: 'checking' })
+  const [signOutError, setSignOutError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!previewUrl) return
-    return () => URL.revokeObjectURL(previewUrl)
-  }, [previewUrl])
-
-  useEffect(() => () => inFlight.current?.abort(), [])
-
-  const handleFiles = async (files: File[]) => {
-    const file = files[0]
-    if (!file) return
-
-    // A slow earlier response must not overwrite this one.
-    inFlight.current?.abort()
-    inFlight.current = null
-
-    setNotice(files.length > 1 ? `Only the first of ${files.length} files was used.` : null)
-
-    const invalid = validateFile(file)
-    if (invalid) {
-      setPreviewUrl(null)
-      setState({ status: 'error', message: invalid })
-      return
-    }
-
     const controller = new AbortController()
-    inFlight.current = controller
-    setPreviewUrl(URL.createObjectURL(file))
-    setState({ status: 'loading' })
+    loadView(controller.signal).then(
+      (next) => {
+        if (!controller.signal.aborted) setView(next)
+      },
+      () => {}, // aborted on unmount
+    )
+    return () => controller.abort()
+  }, [])
 
+  const retry = async () => {
+    setView({ status: 'checking' })
+    setView(await loadView(new AbortController().signal))
+  }
+
+  const handleSignOut = async () => {
+    setSignOutError(null)
     try {
-      const result = await classify(file, controller.signal)
-      if (!controller.signal.aborted) setState({ status: 'success', result })
+      await signOut()
+      setView({ status: 'signed-out' })
     } catch (error) {
-      if (controller.signal.aborted) return
-      const message = error instanceof ClassifyError ? error.message : 'Something went wrong.'
-      setState({ status: 'error', message })
+      setSignOutError(error instanceof ClassifyError ? error.message : UNREACHABLE)
     }
   }
 
+  const email = view.status === 'ready' || view.status === 'not-allowed' ? view.email : null
+
   return (
     <main>
-      <h1>Item Category Match</h1>
-      <p className="intro">Find out which of 7 store categories the item in an image belongs to.</p>
+      <header className="top">
+        <div>
+          <h1>Item Category Match</h1>
+          <p className="intro">Find out which of 7 store categories the item in an image belongs to.</p>
+        </div>
+        {(view.status === 'ready' || view.status === 'not-allowed') && (
+          <div className="account">
+            {email && <span className="account-email">{email}</span>}
+            <button type="button" className="link-button" onClick={handleSignOut}>
+              Sign out
+            </button>
+          </div>
+        )}
+      </header>
 
-      <DropZone onFiles={handleFiles} />
-
-      {notice && <p className="notice">{notice}</p>}
-      {state.status === 'error' && (
+      {signOutError && (
         <p className="error" role="alert">
-          {state.message}
+          {signOutError}
         </p>
       )}
 
-      {(previewUrl || state.status === 'success') && (
-        <div className="output">
-          {previewUrl && <img className="preview" src={previewUrl} alt="Your upload" />}
-          {state.status === 'loading' && (
-            <p className="loading" role="status">
-              Checking the item…
-            </p>
-          )}
-          {state.status === 'success' && <Results result={state.result} />}
+      {view.status === 'checking' && (
+        <p className="loading" role="status">
+          Checking your session…
+        </p>
+      )}
+
+      {view.status === 'error' && (
+        <div className="panel">
+          <p className="error" role="alert">
+            {view.message}
+          </p>
+          <button type="button" className="button" onClick={retry}>
+            Try again
+          </button>
         </div>
+      )}
+
+      {view.status === 'signed-out' && (
+        <div className="panel">
+          {view.message && <p className="notice">{view.message}</p>}
+          <p>Sign in with an approved Google account to classify images.</p>
+          {/* A full page load, because the sign-in goes through Google and back. */}
+          <a className="button" href="/auth/login">
+            Sign in with Google
+          </a>
+        </div>
+      )}
+
+      {view.status === 'not-allowed' && (
+        <div className="panel">
+          <p>
+            {email ? `${email} isn't` : "This account isn't"} on the list of allowed users. Sign out and
+            try another account, or ask to be added.
+          </p>
+        </div>
+      )}
+
+      {view.status === 'ready' && (
+        <Classifier onSignedOut={(message) => setView({ status: 'signed-out', message })} />
       )}
     </main>
   )

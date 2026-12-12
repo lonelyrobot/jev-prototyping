@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using ImageMagick;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -35,6 +36,8 @@ public class FakeClassifier : IImageClassifier
 
 public class ColorApiFactory : WebApplicationFactory<Program>
 {
+    public const string AllowedEmail = "allowed@example.com";
+
     public FakeClassifier Classifier { get; } = new();
 
     // .env values don't overwrite existing variables, so a real key in .env is never used.
@@ -44,7 +47,27 @@ public class ColorApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureTestServices(s => s.AddSingleton<IImageClassifier>(Classifier));
+        builder.UseSetting("AUTH_ALLOWED_EMAILS", $" other@example.com, {AllowedEmail} ");
+        builder.ConfigureTestServices(s =>
+        {
+            s.AddSingleton<IImageClassifier>(Classifier);
+            // Test users sign in through a header. Challenges and forbids still go to the app's
+            // session cookie scheme, so its 401/403 rules are what's tested.
+            s.AddAuthentication().AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, null);
+            s.Configure<AuthenticationOptions>(o => o.DefaultAuthenticateScheme = TestAuthHandler.SchemeName);
+        });
+    }
+
+    // Redirects aren't followed, so a login redirect shows up as a 302 instead of hiding behind it.
+    public HttpClient CreateSignedOutClient() => CreateClient(new() { AllowAutoRedirect = false });
+
+    public HttpClient CreateSignedInClient(string email = AllowedEmail, bool emailVerified = true)
+    {
+        var client = CreateSignedOutClient();
+        client.DefaultRequestHeaders.Add(TestAuthHandler.EmailHeader, email);
+        if (!emailVerified)
+            client.DefaultRequestHeaders.Add(TestAuthHandler.UnverifiedHeader, "1");
+        return client;
     }
 }
 
@@ -57,7 +80,7 @@ public class CategoryEndpointTests : IClassFixture<ColorApiFactory>
     {
         _classifier = factory.Classifier;
         _classifier.Reset();
-        _client = factory.CreateClient();
+        _client = factory.CreateSignedInClient(); // an allowed user; AuthTests covers the others
     }
 
     private Task<HttpResponseMessage> Upload(byte[] bytes, string fieldName = "image")
