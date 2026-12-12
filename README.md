@@ -1,4 +1,4 @@
-# ColorApi
+# CategoryApi
 
 A prototype API that sends an image to TypeSafe's Jev model and asks which of 7 store
 categories (clothing, books, kitchen, decor, art and office supplies, electronics, sporting
@@ -28,14 +28,14 @@ drop in an image and see the results.
    http://localhost:5173/signin-oidc
    ```
 
-4. Put the client ID and secret, and the Google accounts allowed to use the app, in `ColorApi/.env`.
+4. Put the client ID and secret, and the Google accounts allowed to use the app, in `CategoryApi/.env`.
 
 ## Setup
 
 `dotnet run` restores the NuGet packages automatically.
 
 ```bash
-cd ColorApi
+cd CategoryApi
 cat > .env <<'EOF'      # or export these; a real environment variable wins
 TYPESAFE_API_KEY=...
 GOOGLE_CLIENT_ID=....apps.googleusercontent.com
@@ -63,8 +63,8 @@ Vite proxies `/category`, `/auth` and `/signin-oidc` to `http://localhost:5000`.
 also be in use by macOS's AirPlay Receiver, so if the UI can't reach the API, use another one:
 
 ```bash
-dotnet run --project ColorApi --urls http://localhost:5098
-COLOR_API_URL=http://localhost:5098 npm --prefix web run dev
+dotnet run --project CategoryApi --urls http://localhost:5098
+API_URL=http://localhost:5098 npm --prefix web run dev
 ```
 
 If Vite picks a port other than 5173, add that port's `/signin-oidc` URI to the Google client too.
@@ -108,7 +108,7 @@ Other routes:
 ## Testing
 
 ```bash
-dotnet test ColorApi.Tests
+dotnet test CategoryApi.Tests
 ```
 
 Runs the unit tests, which need no API key or Google settings and make no API calls.
@@ -134,10 +134,10 @@ Runs the real UI against the real API, with sign-in and the Jev call stubbed, so
 key or Google settings and spends no credits.
 
 ```bash
-ColorApi/test-images.sh
+CategoryApi/test-images.sh
 ```
 
-Starts the API with a stub sign-in for local requests, uploads every image in `ColorApi/test-files/`
+Starts the API with a stub sign-in for local requests, uploads every image in `CategoryApi/test-files/`
 and checks that Jev picks the category in the filename. This makes one TypeSafe API call per image,
 currently 7 in total. It needs only `TYPESAFE_API_KEY`.
 
@@ -154,4 +154,4 @@ Exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server 
 ## License
 
 The code is available under the [MIT License](LICENSE). This doesn't cover the images in
-`ColorApi/test-files/`, which keep their own licenses; see [ATTRIBUTION.md](ColorApi/test-files/ATTRIBUTION.md).
+`CategoryApi/test-files/`, which keep their own licenses; see [ATTRIBUTION.md](CategoryApi/test-files/ATTRIBUTION.md).

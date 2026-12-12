@@ -12,7 +12,7 @@ if ! build_output=$(dotnet build --nologo -v quiet 2>&1); then
     exit 2
 fi
 
-port=${COLOR_TEST_PORT:-5099}
+port=${TEST_IMAGES_PORT:-5099}
 url="http://127.0.0.1:$port"
 server_log=$(mktemp)
 

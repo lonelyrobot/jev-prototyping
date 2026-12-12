@@ -1,4 +1,4 @@
-// ColorApi — an API that asks Jev which of 7 store categories the item in an image belongs to.
+// CategoryApi — an API that asks Jev which of 7 store categories the item in an image belongs to.
 // Usage:   dotnet run, then: curl -F "image=@path/to/image.jpg" <server-url>/category
 // Env:     TYPESAFE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_ALLOWED_EMAILS
 //          (from the environment or a .env file). Requests need a signed-in, allowed user; see Auth.cs.

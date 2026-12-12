@@ -10,7 +10,7 @@ export interface CategoryResult {
 }
 
 // These duplicate the server's limits to avoid wasted requests. The server stays the authority:
-// the formats are in ColorApi/ImagePreparer.cs and the size limit is in ColorApi/Program.cs.
+// the formats are in CategoryApi/ImagePreparer.cs and the size limit is in CategoryApi/Program.cs.
 export const ACCEPTED_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/bmp']
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 

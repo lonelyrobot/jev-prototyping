@@ -16,7 +16,7 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: `dotnet run --project ../ColorApi --no-launch-profile --urls ${API_URL}`,
+      command: `dotnet run --project ../CategoryApi --no-launch-profile --urls ${API_URL}`,
       port: API_PORT, // a TCP check, because GET on this POST-only API has no success response
       reuseExistingServer: false,
       timeout: 120_000,
@@ -30,7 +30,7 @@ export default defineConfig({
       command: `npm run dev -- --port ${UI_PORT} --strictPort`,
       url: `http://localhost:${UI_PORT}`,
       reuseExistingServer: false,
-      env: { COLOR_API_URL: API_URL },
+      env: { API_URL },
     },
   ],
 })

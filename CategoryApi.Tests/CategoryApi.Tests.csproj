@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\ColorApi\ColorApi.csproj" />
+    <ProjectReference Include="..\CategoryApi\CategoryApi.csproj" />
   </ItemGroup>
 
 </Project>

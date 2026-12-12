@@ -4,17 +4,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-ColorApi is a prototype .NET 10 Minimal API. Its main endpoint, `POST /category`, sends an uploaded image to TypeSafe's Jev model and returns which of 7 store categories the item in it belongs to, along with the probability for each category, as JSON. Only signed-in Google accounts on an allowlist can use it. The code is in `ColorApi/`, and the unit tests are in `ColorApi.Tests/`. `web/` is a React SPA for trying the API: sign in, drop in an image and see the results. It shares only the HTTP contract with the API, so it can move to its own repo later with `git subtree split --prefix=web`.
+CategoryApi is a prototype .NET 10 Minimal API. Its main endpoint, `POST /category`, sends an uploaded image to TypeSafe's Jev model and returns which of 7 store categories the item in it belongs to, along with the probability for each category, as JSON. Only signed-in Google accounts on an allowlist can use it. The code is in `CategoryApi/`, and the unit tests are in `CategoryApi.Tests/`. `web/` is a React SPA for trying the API: sign in, drop in an image and see the results. It shares only the HTTP contract with the API, so it can move to its own repo later with `git subtree split --prefix=web`.
 
 ## Commands
 
 Run these from the repo root. `dotnet run` needs `TYPESAFE_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `AUTH_ALLOWED_EMAILS` (comma-separated), set in the environment or in a `.env` file; a real environment variable takes precedence. `test-images.sh` only needs `TYPESAFE_API_KEY`.
 
 ```bash
-dotnet build ColorApi           # no API call
-dotnet test ColorApi.Tests      # unit tests; no API key or API calls
-dotnet run --project ColorApi   # start the API; uploads need a signed-in session, so use the UI
-ColorApi/test-images.sh         # start the API and run all test images (one API call per image, currently 7)
+dotnet build CategoryApi           # no API call
+dotnet test CategoryApi.Tests      # unit tests; no API key or API calls
+dotnet run --project CategoryApi   # start the API; uploads need a signed-in session, so use the UI
+CategoryApi/test-images.sh         # start the API and run all test images (one API call per image, currently 7)
 
 npm --prefix web install          # first run only
 (cd web && npx playwright install chromium)   # first run only, for test:e2e
@@ -25,17 +25,17 @@ npm --prefix web run build        # type-check and build
 npm --prefix web run lint         # lint the UI; lint:fix applies automatic fixes
 ```
 
-To run a single unit test, use `dotnet test ColorApi.Tests --filter <TestName>`.
+To run a single unit test, use `dotnet test CategoryApi.Tests --filter <TestName>`.
 
 `web/` is linted with oxlint (`web/.oxlintrc.json`), and warnings fail the run. The .NET code has no linter. `web/` doesn't use ESLint with `typescript-eslint` because that package requires `typescript <6.1.0` and this project is on TypeScript 7, so check its peer range before switching.
 
-`dotnet run` only finds `.env` if it's in the current directory or a parent, so run from `ColorApi/` if that's where it is.
+`dotnet run` only finds `.env` if it's in the current directory or a parent, so run from `CategoryApi/` if that's where it is.
 
 Port 5000 is the API's default, and macOS's AirPlay Receiver can also listen on it. If the UI reports it can't reach the API, use another port:
 
 ```bash
-dotnet run --project ColorApi --urls http://localhost:5098
-COLOR_API_URL=http://localhost:5098 npm --prefix web run dev
+dotnet run --project CategoryApi --urls http://localhost:5098
+API_URL=http://localhost:5098 npm --prefix web run dev
 ```
 
 Google only redirects back to registered URIs, so the Google OAuth client must list `http://localhost:<ui-port>/signin-oidc` for the port Vite runs on (5173 by default).
@@ -48,7 +48,7 @@ Google only redirects back to registered URIs, so the Google OAuth client must l
 - **`ImagePreparer.cs`:** treats uploads as untrusted. It checks the format and pixel count before decoding, auto-orients the image (Jev ignores EXIF), scales it to 280–1,568 px per side, and re-encodes it as PNG. It throws `BadImageException` if the aspect ratio is too extreme to fit both limits.
 - **`JevClassifier.cs`:** implements `IImageClassifier`. It attaches the image to `RequestOptions`, asks a single Choice question listing the categories, and sends it to the pinned model (`Model` constant). It converts `TypeSafeApiException` to `ClassifierException`.
 - **`StubClassifier.cs`:** returns a fixed result. `Program.cs` registers it instead of `JevClassifier` only when `ASPNETCORE_ENVIRONMENT=E2E`.
-- **`web/`:** `App.tsx` checks the session and shows the signed-out, not-allowed or signed-in view. `Classifier.tsx` holds the upload state, `api.ts` the requests and error messages, and `DropZone.tsx` and `Results.tsx` the UI. In development, Vite proxies `/category`, `/auth` and `/signin-oidc` to the API (`COLOR_API_URL`), so the API needs no CORS and the cookie is same-origin.
+- **`web/`:** `App.tsx` checks the session and shows the signed-out, not-allowed or signed-in view. `Classifier.tsx` holds the upload state, `api.ts` the requests and error messages, and `DropZone.tsx` and `Results.tsx` the UI. In development, Vite proxies `/category`, `/auth` and `/signin-oidc` to the API (`API_URL`), so the API needs no CORS and the cookie is same-origin.
 
 Each environment gets this sign-in and classifier. They're matched by exact name, so any other name gets Google.
 
@@ -65,8 +65,8 @@ HTTP statuses: 200 ok, 400 bad image, 401 signed out, 403 not on the allowlist o
 
 ## Testing
 
-- **Unit tests:** these replace `IImageClassifier` with `FakeClassifier` through `WebApplicationFactory`, so they never call TypeSafe. They generate images in memory and don't use `test-files/`. `TestAuthHandler` signs requests in from the `X-Test-Email` header, while challenges and forbids still go through the app's cookie rules, so the 401/403 behavior is what's tested. `ColorApiFactory.CreateSignedInClient()` is an allowed user. Settings are passed with `UseSetting`, not environment variables, because tests run in parallel.
-- **`test-images.sh`:** the only check of real Jev behavior, so results depend on the model. It runs in `ImageCheck`, needs `curl` and `jq`, and uses port 5099 unless `COLOR_TEST_PORT` is set.
+- **Unit tests:** these replace `IImageClassifier` with `FakeClassifier` through `WebApplicationFactory`, so they never call TypeSafe. They generate images in memory and don't use `test-files/`. `TestAuthHandler` signs requests in from the `X-Test-Email` header, while challenges and forbids still go through the app's cookie rules, so the 401/403 behavior is what's tested. `CategoryApiFactory.CreateSignedInClient()` is an allowed user. Settings are passed with `UseSetting`, not environment variables, because tests run in parallel.
+- **`test-images.sh`:** the only check of real Jev behavior, so results depend on the model. It runs in `ImageCheck`, needs `curl` and `jq`, and uses port 5099 unless `TEST_IMAGES_PORT` is set.
 - **Component tests (`web/src/App.test.tsx`):** these mock `fetch`, routed by URL, so they can't catch a contract mismatch with the API.
 - **Playwright (`web/e2e/`):** real UI, Vite proxy and API, with stub auth, `StubClassifier` and a dummy key. It uses ports 5097 and 5174 and never reuses a running server, so it fails if either port is in use. Drops are simulated, because Playwright can't drag from the operating system. The signed-out view is tested by faking `/auth/me` with `page.route`.
 - **Not covered automatically:** the real Google round trip and the upload size limit, a Kestrel setting that `WebApplicationFactory`'s test server doesn't apply.
@@ -78,7 +78,7 @@ HTTP statuses: 200 ok, 400 bad image, 401 signed out, 403 not on the allowlist o
 - **Category options:** the script compares each image's filename to the pick, so `test-files/<category>.jpg` must match the option key in the `ChoiceQuestion` dictionary. Only `.jpg` files are picked up. `web/src/categories.ts` has the label, icon and accent color for each key, and unknown keys fall back to the raw key.
 - **Upload limits:** the accepted formats and the 20 MiB limit are duplicated in `web/src/api.ts`. The server is the authority.
 - **502 messages:** `web/src/api.ts` treats a 502 with a problem `detail` as a model error, and any other 502 as an unreachable API, because Vite's proxy returns 502 when the API is down. Keep the `detail` in the API's 502 response.
-- **Test images:** these aren't covered by the repo's MIT license. Credit any added image in `ColorApi/test-files/ATTRIBUTION.md`.
+- **Test images:** these aren't covered by the repo's MIT license. Credit any added image in `CategoryApi/test-files/ATTRIBUTION.md`.
 
 ## SDK caveats
 

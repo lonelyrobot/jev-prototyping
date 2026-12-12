@@ -2,11 +2,11 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
-public class AuthTests : IClassFixture<ColorApiFactory>
+public class AuthTests : IClassFixture<CategoryApiFactory>
 {
-    private readonly ColorApiFactory _factory;
+    private readonly CategoryApiFactory _factory;
 
-    public AuthTests(ColorApiFactory factory)
+    public AuthTests(CategoryApiFactory factory)
     {
         _factory = factory;
         _factory.Classifier.Reset();
@@ -66,9 +66,9 @@ public class AuthTests : IClassFixture<ColorApiFactory>
     }
 
     [Theory]
-    [InlineData(ColorApiFactory.AllowedEmail, true, true)]
+    [InlineData(CategoryApiFactory.AllowedEmail, true, true)]
     [InlineData("stranger@example.com", true, false)]
-    [InlineData(ColorApiFactory.AllowedEmail, false, false)]
+    [InlineData(CategoryApiFactory.AllowedEmail, false, false)]
     public async Task Me_returns_the_email_and_whether_its_allowed(string email, bool verified, bool allowed)
     {
         var response = await _factory.CreateSignedInClient(email, verified).GetAsync("/auth/me");

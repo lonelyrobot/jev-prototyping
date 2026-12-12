@@ -1,4 +1,4 @@
-// Keys match the options in ColorApi/JevClassifier.cs.
+// Keys match the options in CategoryApi/JevClassifier.cs.
 const CATEGORIES: Record<string, { label: string; icon: string; accent: string }> = {
   clothing: { label: 'Clothing', icon: '👕', accent: '#2f7bd8' },
   books: { label: 'Books', icon: '📚', accent: '#a0522d' },

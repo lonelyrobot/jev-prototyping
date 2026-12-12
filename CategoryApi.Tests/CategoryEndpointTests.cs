@@ -34,14 +34,14 @@ public class FakeClassifier : IImageClassifier
     }
 }
 
-public class ColorApiFactory : WebApplicationFactory<Program>
+public class CategoryApiFactory : WebApplicationFactory<Program>
 {
     public const string AllowedEmail = "allowed@example.com";
 
     public FakeClassifier Classifier { get; } = new();
 
     // .env values don't overwrite existing variables, so a real key in .env is never used.
-    public ColorApiFactory() =>
+    public CategoryApiFactory() =>
         Environment.SetEnvironmentVariable("TYPESAFE_API_KEY", "test-key");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -71,12 +71,12 @@ public class ColorApiFactory : WebApplicationFactory<Program>
     }
 }
 
-public class CategoryEndpointTests : IClassFixture<ColorApiFactory>
+public class CategoryEndpointTests : IClassFixture<CategoryApiFactory>
 {
     private readonly FakeClassifier _classifier;
     private readonly HttpClient _client;
 
-    public CategoryEndpointTests(ColorApiFactory factory)
+    public CategoryEndpointTests(CategoryApiFactory factory)
     {
         _classifier = factory.Classifier;
         _classifier.Reset();

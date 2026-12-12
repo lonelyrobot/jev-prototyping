@@ -103,7 +103,7 @@ public static class AuthSetup
     private static void ConfigureSessionCookie(CookieAuthenticationOptions o, IWebHostEnvironment env)
     {
         // __Host- requires Secure, so it can't be used over local HTTP.
-        o.Cookie.Name = env.IsDevelopment() ? "colorapi-session" : "__Host-colorapi-session";
+        o.Cookie.Name = env.IsDevelopment() ? "categoryapi-session" : "__Host-categoryapi-session";
         o.Cookie.Path = "/";
         o.Cookie.HttpOnly = true;
         // Lax keeps the cookie off cross-site POSTs, which is why /category can skip antiforgery tokens.

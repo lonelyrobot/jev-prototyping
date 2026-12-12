@@ -11,7 +11,7 @@ export default defineConfig({
     proxy: Object.fromEntries(
       ['/category', '/auth', '/signin-oidc'].map((path) => [
         path,
-        { target: process.env.COLOR_API_URL ?? 'http://localhost:5000', changeOrigin: false },
+        { target: process.env.API_URL ?? 'http://localhost:5000', changeOrigin: false },
       ]),
     ),
   },
