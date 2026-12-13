@@ -1,0 +1,70 @@
+# Deploys main to Cloud Run after CI passes on it, then smoke-tests the live service.
+# Skipped until deploy/bootstrap.sh has run and the GCP_* repository variables are set.
+# Signs in to Google through Workload Identity Federation: no stored keys.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && vars.GCP_WIF_PROVIDER != ''
+    runs-on: ubuntu-latest
+    environment: production # Google only issues tokens to jobs in this environment
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/categoryapi/categoryapi:${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }} # the commit CI tested
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - name: Build and push the image
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      # Only the image changes. Every other setting comes from deploy/bootstrap.sh and is kept.
+      - id: deploy
+        uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
+        with:
+          service: categoryapi
+          region: ${{ vars.GCP_REGION }}
+          image: ${{ env.IMAGE }}
+
+      # Uses no TypeSafe credits. Fails the deploy if uploads are open to signed-out users.
+      - name: Smoke test
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --retry-all-errors "$URL/health" | grep -qx ok
+          curl -fsS "$URL/" | grep -q '<div id="root">'
+          printf 'x' > upload.png
+          status=$(curl -s -o /dev/null -w '%{http_code}' -F image=@upload.png "$URL/category")
+          if [ "$status" != 401 ]; then
+            echo "POST /category without a session returned $status, expected 401." >&2
+            echo "Roll back: gcloud run services update-traffic categoryapi --region ${{ vars.GCP_REGION }} --to-revisions <previous>=100" >&2
+            exit 1
+          fi

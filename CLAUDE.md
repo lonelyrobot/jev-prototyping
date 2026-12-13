@@ -23,6 +23,8 @@ npm --prefix web test             # component tests; no API key or API calls
 npm --prefix web run test:e2e     # real UI and API with stub auth and classifier; no API key or credits
 npm --prefix web run build        # type-check and build
 npm --prefix web run lint         # lint the UI; lint:fix applies automatic fixes
+
+docker build -t categoryapi .     # the deployed image: API plus built UI on port 8080
 ```
 
 To run a single unit test, use `dotnet test CategoryApi.Tests --filter <TestName>`.
@@ -42,7 +44,7 @@ Google only redirects back to registered URIs, so the Google OAuth client must l
 
 ## How it works
 
-- **`Program.cs`:** startup and the endpoint. It runs `ImagePreparer`, calls the classifier, sorts the probabilities and maps errors to HTTP statuses.
+- **`Program.cs`:** startup and the endpoint. It runs `ImagePreparer`, calls the classifier, sorts the probabilities and maps errors to HTTP statuses. It also serves the built UI from `wwwroot` when present (only in the Docker image), with `no-cache` on `index.html` and long caching on hashed `/assets`, and stores cookie keys in `DATA_PROTECTION_KEYS_PATH` when set.
 - **`Auth.cs`:** sign-in and access. Google OIDC (authorization code, `openid email` scopes) signs the user into an 8-hour session cookie. The `AllowedUser` policy requires a verified email on `AUTH_ALLOWED_EMAILS`, compared case-insensitively, and is checked on every request. Signed-out requests get 401 and unlisted users 403, never a redirect. It also maps `/auth/login`, `/auth/me`, `/auth/logout` and `/health`.
 - **`StubAuthHandler.cs`:** signs loopback requests in as a fixed allowed user, so local test runs need no Google login.
 - **`ImagePreparer.cs`:** treats uploads as untrusted. It checks the format and pixel count before decoding, auto-orients the image (Jev ignores EXIF), scales it to 280–1,568 px per side, and re-encodes it as PNG. It throws `BadImageException` if the aspect ratio is too extreme to fit both limits.
@@ -63,13 +65,25 @@ Never deploy with `E2E` or `ImageCheck`.
 
 HTTP statuses: 200 ok, 400 bad image, 401 signed out, 403 not on the allowlist or email unverified, 413 upload over 20 MiB, 502 TypeSafe API error (details are only logged). A missing API key or Google setting stops the app at startup. `test-images.sh` exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
 
+## Deployment
+
+One container (`Dockerfile`) on Google Cloud Run, serving the API and UI from one origin. See `docs/plans/deployment.md` for the reasoning.
+
+- **`deploy/bootstrap.sh <project-id>`:** run once by hand with `gcloud`. Creates the registry, the session-key bucket (mounted at `/keys`), service accounts, secrets, keyless GitHub access and the service with all its settings. Re-running it keeps existing resources and reapplies the service settings.
+- **`.github/workflows/ci.yml`:** .NET tests, web lint/test/build, Playwright and a Docker build, on PRs and `main`. No secrets.
+- **`.github/workflows/deploy.yml`:** after CI passes on a push to `main`, builds and pushes the image, deploys only the image (other settings stay as bootstrap set them) and smoke-tests `/health`, `/` and a 401 from a signed-out `POST /category`. It's skipped until the `GCP_*` repository variables exist.
+- **Secrets:** `TYPESAFE_API_KEY`, `GOOGLE_CLIENT_SECRET` and `AUTH_ALLOWED_EMAILS` are in Secret Manager, pinned to numbered versions. To change one, add a secret version and re-run `bootstrap.sh`, which deploys a revision using the newest versions.
+- **Rollback:** `gcloud run services update-traffic categoryapi --region us-central1 --to-revisions <revision>=100`.
+- The service must never set `ASPNETCORE_ENVIRONMENT`, so it runs as Production.
+
 ## Testing
 
 - **Unit tests:** these replace `IImageClassifier` with `FakeClassifier` through `WebApplicationFactory`, so they never call TypeSafe. They generate images in memory and don't use `test-files/`. `TestAuthHandler` signs requests in from the `X-Test-Email` header, while challenges and forbids still go through the app's cookie rules, so the 401/403 behavior is what's tested. `CategoryApiFactory.CreateSignedInClient()` is an allowed user. Settings are passed with `UseSetting`, not environment variables, because tests run in parallel.
 - **`test-images.sh`:** the only check of real Jev behavior, so results depend on the model. It runs in `ImageCheck`, needs `curl` and `jq`, and uses port 5099 unless `TEST_IMAGES_PORT` is set.
 - **Component tests (`web/src/App.test.tsx`):** these mock `fetch`, routed by URL, so they can't catch a contract mismatch with the API.
 - **Playwright (`web/e2e/`):** real UI, Vite proxy and API, with stub auth, `StubClassifier` and a dummy key. It uses ports 5097 and 5174 and never reuses a running server, so it fails if either port is in use. Drops are simulated, because Playwright can't drag from the operating system. The signed-out view is tested by faking `/auth/me` with `page.route`.
-- **Not covered automatically:** the real Google round trip and the upload size limit, a Kestrel setting that `WebApplicationFactory`'s test server doesn't apply.
+- **Hosting tests (`HostingTests.cs`):** a factory with a temporary `wwwroot` and key folder checks the UI is served with the right caching and that cookie keys are written to `DATA_PROTECTION_KEYS_PATH`.
+- **Not covered automatically:** the real Google round trip and the upload size limit, a Kestrel setting that `WebApplicationFactory`'s test server doesn't apply. On Cloud Run, check both by hand, plus a session surviving a redeploy.
 
 ## Changes that span files
 
@@ -78,6 +92,7 @@ HTTP statuses: 200 ok, 400 bad image, 401 signed out, 403 not on the allowlist o
 - **Category options:** the script compares each image's filename to the pick, so `test-files/<category>.jpg` must match the option key in the `ChoiceQuestion` dictionary. Only `.jpg` files are picked up. `web/src/categories.ts` has the label, icon and accent color for each key, and unknown keys fall back to the raw key.
 - **Upload limits:** the accepted formats and the 20 MiB limit are duplicated in `web/src/api.ts`. The server is the authority.
 - **502 messages:** `web/src/api.ts` treats a 502 with a problem `detail` as a model error, and any other 502 as an unreachable API, because Vite's proxy returns 502 when the API is down. Keep the `detail` in the API's 502 response.
+- **Deploy contract:** `deploy.yml`'s smoke test expects `/health` to return `ok`, `/` to contain `<div id="root">`, and a signed-out upload to get 401. The `Dockerfile` copies `web/dist` into `wwwroot`. Moving `web/` to its own repo would still need it served from the API's origin (or a same-origin proxy), because of the session cookie. Cloud Run reserves some paths ending in `z`, so don't add routes like `/healthz`.
 - **Test images:** these aren't covered by the repo's MIT license. Credit any added image in `CategoryApi/test-files/ATTRIBUTION.md`.
 
 ## SDK caveats

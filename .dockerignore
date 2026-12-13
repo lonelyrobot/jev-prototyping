@@ -1,0 +1,21 @@
+# Secrets. Essential: Program.cs loads any .env it finds, so one in the image would be used.
+**/.env
+**/.env.*
+
+# Build output and dependencies, rebuilt inside the image
+**/bin
+**/obj
+**/node_modules
+web/dist
+web/test-results
+web/playwright-report
+
+# Not part of the app
+.git
+.github
+.idea
+**/.DS_Store
+docs
+CategoryApi.Tests
+CategoryApi/test-files
+CategoryApi/test-images.sh

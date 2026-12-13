@@ -2,9 +2,12 @@
 // Usage:   dotnet run, then: curl -F "image=@path/to/image.jpg" <server-url>/category
 // Env:     TYPESAFE_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, AUTH_ALLOWED_EMAILS
 //          (from the environment or a .env file). Requests need a signed-in, allowed user; see Auth.cs.
+//          Optional: DATA_PROTECTION_KEYS_PATH, a folder shared by all instances (see below).
+// The built UI, if present in wwwroot (the Docker image puts it there), is served from the same origin.
 
 using DotNetEnv;
 using ImageMagick;
+using Microsoft.AspNetCore.DataProtection;
 using TypeSafeAI;
 
 Env.TraversePath().NoClobber().Load(); // real environment variables win over .env
@@ -22,9 +25,25 @@ else
     builder.Services.AddSingleton<IImageClassifier, JevClassifier>();
 builder.AddAppAuth();
 
+// Session and sign-in cookies are encrypted with keys each instance would otherwise keep to itself,
+// so with several instances, or after a deploy, cookies would stop working. On Cloud Run this is a
+// mounted Cloud Storage bucket.
+if (builder.Configuration["DATA_PROTECTION_KEYS_PATH"] is { Length: > 0 } keysPath)
+    builder.Services.AddDataProtection()
+        .SetApplicationName("CategoryApi")
+        .PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+
 var app = builder.Build();
 
 app.UseForwardedHeaders(); // first, so the scheme is right for the auth redirects
+app.UseDefaultFiles(); // "/" serves index.html
+app.UseStaticFiles(new StaticFileOptions
+{
+    // Vite puts a content hash in asset names, so they can be cached forever. index.html can't,
+    // or browsers would keep loading old assets after a deploy.
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl =
+        context.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+});
 app.UseAuthentication();
 app.UseAuthorization(); // rejects signed-out and unlisted users before the upload is read
 app.MapAuthEndpoints();

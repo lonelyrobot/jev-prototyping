@@ -143,6 +143,40 @@ currently 7 in total. It needs only `TYPESAFE_API_KEY`.
 
 Exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
 
+## Deploying to Cloud Run
+
+The `Dockerfile` builds one image with the API and the UI. GitHub Actions runs CI on every PR
+(`.github/workflows/ci.yml`) and deploys `main` after CI passes (`deploy.yml`). Expect about
+$0–2/month at prototype traffic; a $10 budget alert is set up.
+
+One-time setup:
+
+1. Install the [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), run
+   `gcloud auth login`, and link a billing account to the project that has the OAuth client.
+2. Run `deploy/bootstrap.sh <project-id>`. It asks for the TypeSafe key, the Google client secret
+   and the allowed emails the first time, and stores them in Secret Manager. The service starts
+   on a placeholder image.
+3. Add the printed `https://…run.app/signin-oidc` redirect URI to the Google OAuth client, and add
+   each user as a test user on the consent screen.
+4. Run the printed `gh variable set` commands, and create a `production` environment under the
+   repository's **Settings → Environments**.
+5. Push to `main`, or re-run the latest CI run on `main`. The deploy then builds the image, deploys
+   it and checks that a signed-out upload gets 401.
+
+To change a secret, such as the allowlist, add a version and re-run the bootstrap script:
+
+```bash
+printf '%s' 'you@gmail.com,friend@example.com' | gcloud secrets versions add auth-allowed-emails --data-file=-
+deploy/bootstrap.sh <project-id>
+```
+
+To roll back, send traffic to an earlier revision:
+
+```bash
+gcloud run revisions list --service categoryapi --region us-central1
+gcloud run services update-traffic categoryapi --region us-central1 --to-revisions <revision>=100
+```
+
 ## Notes
 
 - Accepts PNG, JPEG, WebP, GIF and BMP, up to 50 million pixels.
