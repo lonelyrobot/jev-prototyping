@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { classify, ClassifyError, SignedOutError, validateFile, type CategoryResult } from './api'
+import { classify, ClassifyError, SignedOutError, validateFile, type ClassifiedItem } from './api'
 import DropZone from './DropZone'
 import Results from './Results'
 
 type State =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'success'; result: CategoryResult }
+  | { status: 'success'; result: ClassifiedItem }
   | { status: 'error'; message: string }
 
 // The drop zone and results, shown once signed in as an allowed user.

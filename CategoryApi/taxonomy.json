@@ -1,0 +1,208 @@
+{
+  "_about": "Thrift-store tree: section, then item type. Jev picks a section, then an item type from that section only. The app checks this file at startup. Keys are unique across the whole tree, so an item's key identifies its section, and keys double as test-image filenames (section__item.jpg). Each description is the option text Jev sees: say what the option covers and, where options are easily confused, what it doesn't. Every section ends with an other_ item so an unlisted item isn't forced into a wrong type.",
+  "sections": {
+    "clothing": {
+      "label": "Clothing",
+      "description": "Clothing for any age or gender: tops, bottoms, dresses, outerwear, sleepwear, activewear. Not shoes, bags, hats or other accessories, and not costumes.",
+      "items": {
+        "tops": { "label": "Tops", "description": "Shirts, T-shirts, blouses, tank tops, polos." },
+        "sweaters": { "label": "Sweaters", "description": "Sweaters, cardigans, sweatshirts, hoodies." },
+        "pants": { "label": "Pants", "description": "Pants, jeans, shorts, leggings." },
+        "skirts": { "label": "Skirts", "description": "Skirts of any length." },
+        "dresses": { "label": "Dresses", "description": "Dresses, jumpsuits, rompers." },
+        "outerwear": { "label": "Coats and jackets", "description": "Coats, jackets, blazers, vests, raincoats." },
+        "suits": { "label": "Suits", "description": "Matching suit sets, formal wear, uniforms." },
+        "activewear": { "label": "Activewear", "description": "Athletic tops and bottoms, swimwear, sports jerseys." },
+        "sleepwear": { "label": "Sleepwear and lounge", "description": "Pajamas, robes, loungewear." },
+        "baby_clothes": { "label": "Baby clothes", "description": "Clothing sized for babies and toddlers: onesies, sleepers, tiny outfits." },
+        "other_clothing": { "label": "Other clothing", "description": "Clothing that fits none of the other clothing types." }
+      }
+    },
+    "shoes": {
+      "label": "Shoes",
+      "description": "Footwear of any kind, including athletic shoes and boots.",
+      "items": {
+        "sneakers": { "label": "Sneakers", "description": "Sneakers, running and athletic shoes." },
+        "boots": { "label": "Boots", "description": "Ankle boots, tall boots, work boots, snow and rain boots." },
+        "heels": { "label": "Heels", "description": "High heels, pumps, wedges." },
+        "flats": { "label": "Flats and loafers", "description": "Ballet flats, loafers, boat shoes, slip-ons." },
+        "dress_shoes": { "label": "Dress shoes", "description": "Oxfords, brogues and other formal lace-up shoes." },
+        "sandals": { "label": "Sandals", "description": "Sandals, flip-flops, slides." },
+        "slippers": { "label": "Slippers", "description": "House slippers and moccasins." },
+        "other_shoes": { "label": "Other shoes", "description": "Footwear that fits none of the other shoe types, including cleats and skates." }
+      }
+    },
+    "accessories": {
+      "label": "Accessories and bags",
+      "description": "Things worn or carried with clothing: bags, luggage, jewelry, belts, hats, scarves, eyewear, watches.",
+      "items": {
+        "handbags": { "label": "Handbags", "description": "Purses, handbags, clutches, totes." },
+        "backpacks": { "label": "Backpacks", "description": "Backpacks and messenger bags." },
+        "luggage": { "label": "Luggage", "description": "Suitcases, duffel bags, travel bags." },
+        "wallets": { "label": "Wallets", "description": "Wallets, coin purses, card holders." },
+        "jewelry": { "label": "Jewelry", "description": "Necklaces, bracelets, rings, earrings, brooches." },
+        "watches": { "label": "Watches", "description": "Wristwatches and pocket watches." },
+        "belts": { "label": "Belts", "description": "Belts and suspenders." },
+        "hats": { "label": "Hats", "description": "Hats, caps, beanies." },
+        "scarves": { "label": "Scarves and gloves", "description": "Scarves, shawls, gloves, mittens." },
+        "eyewear": { "label": "Sunglasses", "description": "Sunglasses and eyeglass frames." },
+        "ties": { "label": "Ties", "description": "Neckties and bow ties." },
+        "other_accessories": { "label": "Other accessories", "description": "Accessories that fit none of the other accessory types." }
+      }
+    },
+    "kitchen": {
+      "label": "Kitchen and housewares",
+      "description": "Things for cooking, serving, eating and drinking, including small kitchen appliances. Not decorative objects that are only for display.",
+      "items": {
+        "pots_pans": { "label": "Pots and pans", "description": "Pots, pans, skillets, Dutch ovens, woks." },
+        "bakeware": { "label": "Bakeware", "description": "Baking sheets, cake and muffin pans, casserole and pie dishes." },
+        "dishes": { "label": "Dishes", "description": "Plates, bowls, platters, dish sets." },
+        "mugs": { "label": "Mugs and cups", "description": "Mugs, teacups, coffee cups." },
+        "glassware": { "label": "Glassware", "description": "Drinking glasses, wine glasses, pitchers, decanters." },
+        "utensils": { "label": "Utensils and cutlery", "description": "Silverware, cooking utensils, knives, ladles, spatulas." },
+        "small_appliances": { "label": "Small kitchen appliances", "description": "Toasters, blenders, mixers, coffee makers, slow cookers, kettles. Kitchen use, not general electronics." },
+        "storage_containers": { "label": "Food storage", "description": "Food containers, canisters, jars, lunch boxes." },
+        "serveware": { "label": "Serveware", "description": "Serving bowls, trays, teapots, gravy boats, cake stands." },
+        "kitchen_tools": { "label": "Kitchen gadgets", "description": "Cutting boards, colanders, mixing bowls, measuring cups, graters, openers." },
+        "other_kitchen": { "label": "Other kitchen", "description": "Kitchen and household items that fit none of the other kitchen types." }
+      }
+    },
+    "decor": {
+      "label": "Home decor",
+      "description": "Objects for decorating a home, made mainly for display, plus lamps and mirrors. Not holiday decorations, not textiles, and not dishes or cookware.",
+      "items": {
+        "vases": { "label": "Vases", "description": "Vases and planters." },
+        "frames": { "label": "Picture frames", "description": "Empty or filled picture frames for photos." },
+        "wall_art": { "label": "Wall art", "description": "Framed prints, paintings, posters, wall hangings." },
+        "mirrors": { "label": "Mirrors", "description": "Wall, standing and table mirrors." },
+        "lamps": { "label": "Lamps", "description": "Table lamps, floor lamps, lampshades, light fixtures." },
+        "candles": { "label": "Candles and holders", "description": "Candles, candle holders, candlesticks, lanterns." },
+        "figurines": { "label": "Figurines", "description": "Figurines, statues, sculptures, collectible ornaments not made for a holiday." },
+        "clocks": { "label": "Clocks", "description": "Wall, mantel and desk clocks." },
+        "baskets": { "label": "Baskets and boxes", "description": "Decorative baskets, bins, trinket and jewelry boxes." },
+        "artificial_plants": { "label": "Artificial plants", "description": "Artificial plants and flowers, wreaths not made for a holiday." },
+        "other_decor": { "label": "Other decor", "description": "Decorative items that fit none of the other decor types." }
+      }
+    },
+    "linens": {
+      "label": "Linens",
+      "description": "Household textiles: bedding, bath, table and window fabrics, pillows, blankets. Not clothing and not craft fabric on a bolt.",
+      "items": {
+        "bedding": { "label": "Bedding", "description": "Sheets, pillowcases, duvet covers, comforters, quilts." },
+        "blankets": { "label": "Blankets and throws", "description": "Blankets and throws." },
+        "pillows": { "label": "Pillows", "description": "Bed pillows and decorative throw pillows." },
+        "towels": { "label": "Towels", "description": "Bath, hand and beach towels, washcloths, bath mats." },
+        "table_linens": { "label": "Table linens", "description": "Tablecloths, napkins, placemats, table runners." },
+        "curtains": { "label": "Curtains", "description": "Curtains, drapes, valances." },
+        "rugs": { "label": "Rugs", "description": "Area rugs, runners, doormats." },
+        "other_linens": { "label": "Other linens", "description": "Household textiles that fit none of the other linen types." }
+      }
+    },
+    "furniture": {
+      "label": "Furniture",
+      "description": "Furniture for sitting, sleeping, storage or work, including outdoor furniture.",
+      "items": {
+        "chairs": { "label": "Chairs", "description": "Chairs, stools, benches." },
+        "sofas": { "label": "Sofas", "description": "Sofas, loveseats, armchairs, ottomans." },
+        "tables": { "label": "Tables", "description": "Dining, coffee, side and console tables." },
+        "desks": { "label": "Desks", "description": "Desks and vanities." },
+        "shelves": { "label": "Shelves", "description": "Bookcases, shelving units, wall shelves." },
+        "dressers": { "label": "Dressers and cabinets", "description": "Dressers, chests of drawers, cabinets, nightstands, TV stands." },
+        "beds": { "label": "Beds", "description": "Bed frames, headboards, cribs, mattresses." },
+        "other_furniture": { "label": "Other furniture", "description": "Furniture that fits none of the other furniture types." }
+      }
+    },
+    "media": {
+      "label": "Books and media",
+      "description": "Books and recorded media: books, magazines, music, movies, video games. Not the devices that play them.",
+      "items": {
+        "books": { "label": "Books", "description": "Hardcover and paperback books, including cookbooks and textbooks." },
+        "childrens_books": { "label": "Children's books", "description": "Picture books, board books, early readers." },
+        "magazines": { "label": "Magazines and comics", "description": "Magazines, comic books, graphic novels." },
+        "vinyl": { "label": "Vinyl records", "description": "Vinyl LPs and 45s." },
+        "cds": { "label": "CDs and tapes", "description": "Music CDs and cassette tapes." },
+        "movies": { "label": "Movies", "description": "DVDs, Blu-rays, VHS tapes." },
+        "video_games": { "label": "Video games", "description": "Video game discs and cartridges, not consoles." },
+        "other_media": { "label": "Other media", "description": "Media that fits none of the other media types, such as sheet music or maps." }
+      }
+    },
+    "electronics": {
+      "label": "Electronics",
+      "description": "Electronic devices and their accessories: audio, computers, phones, cameras, TVs, game consoles. Not kitchen appliances and not lamps.",
+      "items": {
+        "audio": { "label": "Audio", "description": "Speakers, stereos, record players, radios, receivers." },
+        "headphones": { "label": "Headphones", "description": "Headphones and earbuds." },
+        "computers": { "label": "Computers", "description": "Laptops, desktops, monitors." },
+        "computer_accessories": { "label": "Computer accessories", "description": "Keyboards, mice, routers, hard drives, printers." },
+        "phones_tablets": { "label": "Phones and tablets", "description": "Phones, tablets, e-readers, landline phones." },
+        "cameras": { "label": "Cameras", "description": "Film and digital cameras, lenses, camcorders." },
+        "tvs": { "label": "TVs", "description": "Televisions and projectors." },
+        "game_consoles": { "label": "Game consoles", "description": "Game consoles, handhelds, controllers." },
+        "cables": { "label": "Cables and chargers", "description": "Cables, chargers, adapters, remotes." },
+        "other_electronics": { "label": "Other electronics", "description": "Electronics that fit none of the other electronics types." }
+      }
+    },
+    "toys_baby": {
+      "label": "Toys and baby",
+      "description": "Toys, games and puzzles for any age, and baby gear. Not video games and not children's books.",
+      "items": {
+        "stuffed_animals": { "label": "Stuffed animals", "description": "Plush toys and stuffed animals." },
+        "dolls": { "label": "Dolls and figures", "description": "Dolls, action figures, dollhouses." },
+        "building_toys": { "label": "Building toys", "description": "Building bricks, blocks, construction sets." },
+        "board_games": { "label": "Board games", "description": "Board games and card games." },
+        "puzzles": { "label": "Puzzles", "description": "Jigsaw and other puzzles." },
+        "vehicle_toys": { "label": "Toy vehicles", "description": "Toy cars, trains, trucks, remote-control toys." },
+        "baby_gear": { "label": "Baby gear", "description": "Strollers, car seats, high chairs, carriers, baby toys." },
+        "other_toys": { "label": "Other toys", "description": "Toys that fit none of the other toy types." }
+      }
+    },
+    "sporting_goods": {
+      "label": "Sporting goods",
+      "description": "Equipment for sports, fitness and the outdoors. Not athletic clothing or shoes.",
+      "items": {
+        "balls": { "label": "Balls", "description": "Balls for any sport." },
+        "rackets_bats": { "label": "Rackets, bats and clubs", "description": "Tennis rackets, baseball bats, golf clubs, hockey sticks." },
+        "fitness": { "label": "Fitness equipment", "description": "Weights, yoga mats, resistance bands, exercise machines." },
+        "bikes": { "label": "Bikes and scooters", "description": "Bicycles, scooters, skateboards, helmets." },
+        "camping": { "label": "Camping and hiking", "description": "Tents, sleeping bags, coolers, camp stoves, hiking gear." },
+        "water_sports": { "label": "Water sports", "description": "Fishing gear, life jackets, snorkels, paddles." },
+        "winter_sports": { "label": "Winter sports", "description": "Skis, snowboards, ice skates, sleds." },
+        "other_sporting_goods": { "label": "Other sporting goods", "description": "Sports equipment that fits none of the other sporting goods types." }
+      }
+    },
+    "crafts_office": {
+      "label": "Crafts and office",
+      "description": "Supplies for making art and crafts, and for the office or school. Not finished art for display.",
+      "items": {
+        "yarn_fabric": { "label": "Yarn and fabric", "description": "Yarn, fabric, thread, sewing and knitting notions." },
+        "art_supplies": { "label": "Art supplies", "description": "Supplies for drawing and painting: colored pencils, crayons, pastels, paint, brushes, canvases, art markers, sketchbooks." },
+        "craft_kits": { "label": "Craft kits", "description": "Craft kits, beads, scrapbooking supplies." },
+        "stationery": { "label": "Stationery", "description": "Supplies for writing: notebooks, journals, greeting cards, envelopes, writing pens and pencils. Not colored pencils or other art supplies." },
+        "office_supplies": { "label": "Office supplies", "description": "Staplers, binders, folders, desk organizers." },
+        "other_crafts_office": { "label": "Other crafts and office", "description": "Craft or office items that fit none of the other types." }
+      }
+    },
+    "tools": {
+      "label": "Tools and hardware",
+      "description": "Tools, hardware and garden supplies.",
+      "items": {
+        "hand_tools": { "label": "Hand tools", "description": "Hammers, screwdrivers, wrenches, pliers, saws." },
+        "power_tools": { "label": "Power tools", "description": "Drills, sanders, power saws." },
+        "hardware": { "label": "Hardware", "description": "Screws, hooks, hinges, extension cords, light bulbs." },
+        "garden": { "label": "Garden", "description": "Garden tools, flower pots, hoses, watering cans." },
+        "other_tools": { "label": "Other tools", "description": "Tools and hardware that fit none of the other types." }
+      }
+    },
+    "seasonal": {
+      "label": "Seasonal",
+      "description": "Items made for a specific holiday or occasion, and costumes.",
+      "items": {
+        "christmas": { "label": "Christmas", "description": "Christmas decorations, ornaments, stockings, artificial trees." },
+        "halloween": { "label": "Halloween", "description": "Halloween decorations." },
+        "costumes": { "label": "Costumes", "description": "Costumes, masks, dress-up clothes." },
+        "other_holiday": { "label": "Other holiday", "description": "Decorations for other holidays: Easter, Thanksgiving, Valentine's Day, and so on." },
+        "party": { "label": "Party supplies", "description": "Party decorations, gift wrap, gift bags." }
+      }
+    }
+  }
+}

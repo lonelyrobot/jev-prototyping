@@ -38,11 +38,16 @@ test('a valid image shows the stub result from the API', async ({ page }) => {
   await dropGeneratedImage(page, 400, 400)
 
   const results = page.getByRole('region', { name: 'Results' })
-  await expect(results.getByRole('heading', { name: 'Electronics' })).toBeVisible()
-  await expect(results.getByText('75% confidence')).toBeVisible()
-  await expect(results.getByRole('listitem')).toHaveCount(7)
-  // StubClassifier returns these unsorted, so this also checks the API's sorting.
-  await expect(results.getByRole('listitem').first()).toContainText('Electronics')
+  await expect(results.getByRole('heading', { name: 'Pots and pans' })).toBeVisible()
+  await expect(results.locator('.section-name')).toHaveText('Kitchen and housewares')
+  await expect(results.getByText('60% item, 75% section confidence')).toBeVisible()
+  // StubClassifier returns both lists unsorted, so this also checks the API's sorting.
+  const items = page.getByRole('list', { name: 'Item types in Kitchen and housewares' }).getByRole('listitem')
+  await expect(items).toHaveCount(3)
+  await expect(items.first()).toContainText('Pots and pans')
+  const sections = page.getByRole('list', { name: 'Sections' }).getByRole('listitem')
+  await expect(sections).toHaveCount(4)
+  await expect(sections.first()).toContainText('Kitchen and housewares')
   await expect(page.getByRole('img', { name: 'Your upload' })).toBeVisible()
 })
 

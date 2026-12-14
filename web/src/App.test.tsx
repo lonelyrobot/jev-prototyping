@@ -1,17 +1,30 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import { MAX_UPLOAD_BYTES, type CategoryResult } from './api'
+import { MAX_UPLOAD_BYTES, type ClassifiedItem } from './api'
 
 const png = (name = 'a.png') => new File(['x'], name, { type: 'image/png' })
 
-const result = (closest: string, confidence = 0.9): CategoryResult => ({
-  closest,
-  confidence,
-  probabilities: [
-    { category: closest, probability: confidence },
-    { category: 'art_office', probability: 1 - confidence },
-  ],
+// A result whose item is shown as the heading.
+const result = (item: string, section = 'kitchen', sectionLabel = 'Kitchen and housewares'): ClassifiedItem => ({
+  section: {
+    key: section,
+    label: sectionLabel,
+    confidence: 0.9,
+    probabilities: [
+      { key: section, label: sectionLabel, probability: 0.9 },
+      { key: 'decor', label: 'Home decor', probability: 0.1 },
+    ],
+  },
+  item: {
+    key: item.toLowerCase(),
+    label: item,
+    confidence: 0.6,
+    probabilities: [
+      { key: item.toLowerCase(), label: item, probability: 0.6 },
+      { key: 'other', label: 'Other', probability: 0.4 },
+    ],
+  },
 })
 
 const json = (body: unknown, status = 200) =>
@@ -29,6 +42,12 @@ const fetchMock = vi.fn<typeof fetch>((input, init) => {
 })
 
 const ME = 'me@example.com'
+
+// The bar labels in the results list with this accessible name, in order.
+const barLabels = (name: string) =>
+  within(screen.getByRole('list', { name }))
+    .getAllByRole('listitem')
+    .map((bar) => bar.querySelector('.bar-label')?.textContent)
 
 function drop(...files: File[]) {
   fireEvent.drop(screen.getByLabelText(/drop an image/i), { dataTransfer: { files } })
@@ -60,18 +79,20 @@ afterEach(() => {
 })
 
 describe('uploading', () => {
-  it('sends the file in the image field and shows the closest category and all bars', async () => {
-    classifyMock.mockResolvedValue(json(result('books', 0.9)))
+  it('sends the file in the image field and shows the item, its section and both sets of bars', async () => {
+    classifyMock.mockResolvedValue(json(result('Pots and pans')))
     await renderSignedIn()
     const file = png()
 
     drop(file)
 
-    const heading = await screen.findByRole('heading', { name: 'Books' })
-    expect(heading).toBeTruthy()
-    expect(screen.getByText('90% confidence')).toBeTruthy()
-    const bars = within(screen.getByRole('region', { name: 'Results' })).getAllByRole('listitem')
-    expect(bars.map((bar) => bar.querySelector('.bar-label')?.textContent)).toEqual(['Books', 'Art & office'])
+    expect(await screen.findByRole('heading', { name: 'Pots and pans' })).toBeTruthy()
+    const results = screen.getByRole('region', { name: 'Results' })
+    expect(results.querySelector('.section-name')?.textContent).toBe('Kitchen and housewares')
+    expect(within(results).getByText('60% item, 90% section confidence')).toBeTruthy()
+    expect(barLabels('Item types in Kitchen and housewares')).toEqual(['Pots and pans', 'Other'])
+    expect(barLabels('Sections')).toEqual(['Kitchen and housewares', 'Home decor'])
+    expect(within(results).getByText('🍳')).toBeTruthy()
 
     const [url, init] = classifyMock.mock.calls[0]
     expect(url).toBe('/category')
@@ -80,34 +101,35 @@ describe('uploading', () => {
   })
 
   it('works through the file input as well', async () => {
-    classifyMock.mockResolvedValue(json(result('electronics')))
+    classifyMock.mockResolvedValue(json(result('Headphones')))
     await renderSignedIn()
 
     fireEvent.change(screen.getByLabelText(/drop an image/i), { target: { files: [png()] } })
 
-    expect(await screen.findByRole('heading', { name: 'Electronics' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Headphones' })).toBeTruthy()
   })
 
   it('uploads only the first of several files and says so', async () => {
-    classifyMock.mockResolvedValue(json(result('kitchen')))
+    classifyMock.mockResolvedValue(json(result('Mugs')))
     await renderSignedIn()
     const first = png('first.png')
 
     drop(first, png('second.png'))
 
-    await screen.findByRole('heading', { name: 'Kitchen' })
+    await screen.findByRole('heading', { name: 'Mugs' })
     expect(classifyMock).toHaveBeenCalledTimes(1)
     expect((classifyMock.mock.calls[0][1]!.body as FormData).get('image')).toEqual(first)
     expect(screen.getByText('Only the first of 2 files was used.')).toBeTruthy()
   })
 
-  it('renders an unknown category with its raw key', async () => {
-    classifyMock.mockResolvedValue(json(result('toys')))
+  it('gives an unknown section a neutral icon', async () => {
+    classifyMock.mockResolvedValue(json(result('Kites', 'outdoor', 'Outdoor')))
     await renderSignedIn()
 
     drop(png())
 
-    expect(await screen.findByRole('heading', { name: 'toys' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Kites' })).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Results' })).getByText('📦')).toBeTruthy()
   })
 
   it('aborts the first request when a second image is dropped', async () => {
@@ -121,23 +143,23 @@ describe('uploading', () => {
           )
         }),
     )
-    classifyMock.mockResolvedValueOnce(json(result('electronics')))
+    classifyMock.mockResolvedValueOnce(json(result('Headphones')))
     await renderSignedIn()
 
     drop(png('slow.png'))
     drop(png('fast.png'))
 
-    expect(await screen.findByRole('heading', { name: 'Electronics' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'Headphones' })).toBeTruthy()
     expect(firstSignal?.aborted).toBe(true)
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('revokes the previous preview when the image is replaced', async () => {
-    classifyMock.mockImplementation(async () => json(result('kitchen')))
+    classifyMock.mockImplementation(async () => json(result('Mugs')))
     await renderSignedIn()
 
     drop(png())
-    await screen.findByRole('heading', { name: 'Kitchen' })
+    await screen.findByRole('heading', { name: 'Mugs' })
     expect(URL.revokeObjectURL).not.toHaveBeenCalled()
 
     drop(png())

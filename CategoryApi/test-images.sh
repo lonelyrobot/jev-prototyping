@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Starts the API, uploads every test-files/<category>.jpg and checks that Jev picks <category>.
+# Starts the API, uploads every test-files/<section>__<item>.jpg and checks that Jev picks both.
 # Usage:  ./test-images.sh
-# Requires curl and jq. Makes one TypeSafe API call per image. Needs no Google settings.
-# Exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
+# Requires curl and jq. Makes two TypeSafe API calls per image (section, then item). Needs no Google settings.
+# Results: PASS both right, SECTION only the section right, FAIL section wrong, ERROR no answer.
+# Exit codes: 0 all passed, 1 at least one non-PASS, 2 build or server startup failed.
 
 set -u
 cd "$(dirname "$0")" # the API looks for .env starting from the current directory
@@ -51,26 +52,31 @@ failed=0
 
 for image in test-files/*.jpg; do
     [ -e "$image" ] || continue
-    expected=$(basename "$image" .jpg)
+    name=$(basename "$image" .jpg)
+    expected_section=${name%%__*}
+    expected_item=${name#*__}
 
     body=$(mktemp)
     status=$(curl -s -o "$body" -w '%{http_code}' -F "image=@$image" "$url/category")
 
     if [ "$status" = 200 ]; then
-        actual=$(jq -r .closest "$body")
-        if [ "$actual" = "$expected" ]; then
-            result=PASS
-        else
+        section=$(jq -r .section.key "$body")
+        item=$(jq -r .item.key "$body")
+        if [ "$section" != "$expected_section" ]; then
             result=FAIL
+        elif [ "$item" != "$expected_item" ]; then
+            result=SECTION
+        else
+            result=PASS
         fi
-        detail=$(jq -r '"\(.closest)  (confidence \(.confidence * 100 | round)%)"' "$body")
+        detail=$(jq -r '"\(.section.key) \(.section.confidence * 100 | round)%  /  \(.item.key) \(.item.confidence * 100 | round)%"' "$body")
     else
         result=ERROR
         detail="HTTP $status: $(jq -r '.detail // empty' "$body" 2>/dev/null)"
     fi
     rm -f "$body"
 
-    printf '%-5s  %-14s  %s\n' "$result" "$expected" "$detail"
+    printf '%-7s  %-40s  %s\n' "$result" "$name" "$detail"
 
     if [ "$result" = PASS ]; then
         passed=$((passed + 1))

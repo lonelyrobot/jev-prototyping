@@ -61,7 +61,7 @@ export default function App() {
       <header className="top">
         <div>
           <h1>Item Category Match</h1>
-          <p className="intro">Find out which of 7 store categories the item in an image belongs to.</p>
+          <p className="intro">Find out what the item in a photo is and which thrift-store section it belongs in.</p>
         </div>
         {(view.status === 'ready' || view.status === 'not-allowed') && (
           <div className="account">

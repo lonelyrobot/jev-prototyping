@@ -13,4 +13,9 @@
     <PackageReference Include="tryAGI.TypeSafeAI" Version="2.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Read from the content root at startup, so it has to be published with the app. -->
+    <Content Update="taxonomy.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

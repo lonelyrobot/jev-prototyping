@@ -218,6 +218,18 @@ h1 {
   color: var(--muted);
 }
 
+.closest .section-name {
+  color: inherit;
+  font-weight: 600;
+}
+
+.results h3 {
+  margin: 24px 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 .badge {
   display: grid;
   flex: none;
@@ -233,7 +245,7 @@ h1 {
 .bars {
   display: grid;
   gap: 8px;
-  margin: 24px 0 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
   font-size: 0.875rem;
@@ -241,7 +253,7 @@ h1 {
 
 .bars li {
   display: grid;
-  grid-template-columns: 112px minmax(0, 1fr) 40px;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) 40px;
   gap: 8px;
   align-items: center;
 }

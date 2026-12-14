@@ -1,12 +1,20 @@
-export interface CategoryProbability {
-  category: string
+export interface KeyProbability {
+  key: string
+  label: string
   probability: number
 }
 
-export interface CategoryResult {
-  closest: string
+// One level of the answer: the thrift-store section, or the item type within it.
+export interface LevelResult {
+  key: string
+  label: string
   confidence: number
-  probabilities: CategoryProbability[]
+  probabilities: KeyProbability[] // sorted highest first by the API
+}
+
+export interface ClassifiedItem {
+  section: LevelResult
+  item: LevelResult // probabilities cover only the chosen section's items
 }
 
 // These duplicate the server's limits to avoid wasted requests. The server stays the authority:
@@ -69,7 +77,7 @@ export function validateFile(file: File): string | null {
   return null
 }
 
-export async function classify(file: File, signal: AbortSignal): Promise<CategoryResult> {
+export async function classify(file: File, signal: AbortSignal): Promise<ClassifiedItem> {
   const form = new FormData()
   form.append('image', file)
 
@@ -85,7 +93,7 @@ export async function classify(file: File, signal: AbortSignal): Promise<Categor
   if (!response.ok) throw new ClassifyError(await errorMessage(response))
 
   try {
-    return (await response.json()) as CategoryResult
+    return (await response.json()) as ClassifiedItem
   } catch (error) {
     if (signal.aborted) throw error
     throw new ClassifyError(UNREACHABLE)

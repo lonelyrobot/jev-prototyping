@@ -1,8 +1,13 @@
 # CategoryApi
 
-A prototype API that sends an image to TypeSafe's Jev model and asks which of 7 store
-categories (clothing, books, kitchen, decor, art and office supplies, electronics, sporting
-goods) the item in it belongs to. Returns the pick plus the probability for each category as JSON.
+A prototype API that sends a photo of an item to TypeSafe's Jev model and asks which thrift-store
+section it belongs in (one of 14, such as Kitchen and housewares or Toys and baby) and what type of
+item it is (one of that section's 5–12 types, such as Pots and pans). Returns both picks with their
+probabilities as JSON. The sections and item types are in
+[`CategoryApi/taxonomy.json`](CategoryApi/taxonomy.json).
+
+Each photo takes two TypeSafe API calls: the first picks the section, and the second picks the item
+type from that section's types only.
 Only Google accounts on an allowlist can use it. `web/` is a small React UI where you sign in,
 drop in an image and see the results.
 
@@ -58,7 +63,7 @@ npm --prefix web install
 npm --prefix web run dev
 ```
 
-Open the URL it prints and sign in with Google. Each image you drop makes one TypeSafe API call.
+Open the URL it prints and sign in with Google. Each image you drop makes two TypeSafe API calls.
 Vite proxies `/category`, `/auth` and `/signin-oidc` to `http://localhost:5000`. That port can
 also be in use by macOS's AirPlay Receiver, so if the UI can't reach the API, use another one:
 
@@ -78,18 +83,33 @@ Example response, with illustrative numbers:
 
 ```json
 {
-  "closest": "books",
-  "confidence": 0.94,
-  "probabilities": [
-    { "category": "books", "probability": 0.94 },
-    { "category": "art_office", "probability": 0.03 }
-  ]
+  "section": {
+    "key": "kitchen",
+    "label": "Kitchen and housewares",
+    "confidence": 0.93,
+    "probabilities": [
+      { "key": "kitchen", "label": "Kitchen and housewares", "probability": 0.93 },
+      { "key": "decor", "label": "Home decor", "probability": 0.04 }
+    ]
+  },
+  "item": {
+    "key": "pots_pans",
+    "label": "Pots and pans",
+    "confidence": 0.81,
+    "probabilities": [
+      { "key": "pots_pans", "label": "Pots and pans", "probability": 0.81 },
+      { "key": "bakeware", "label": "Bakeware", "probability": 0.12 }
+    ]
+  }
 }
 ```
 
+`section.probabilities` lists all sections, and `item.probabilities` lists only the chosen section's
+item types. Both are sorted highest first.
+
 | Status | Meaning |
 |---|---|
-| 200 | Category picked |
+| 200 | Section and item type picked |
 | 400 | Invalid or unsupported image, too many pixels, or missing `image` field |
 | 401 | Not signed in, or the session has ended |
 | 403 | Signed in, but the account isn't on the allowlist or its email isn't verified |
@@ -138,10 +158,11 @@ CategoryApi/test-images.sh
 ```
 
 Starts the API with a stub sign-in for local requests, uploads every image in `CategoryApi/test-files/`
-and checks that Jev picks the category in the filename. This makes one TypeSafe API call per image,
-currently 7 in total. It needs only `TYPESAFE_API_KEY`.
+and checks Jev's picks against the filename, `<section>__<item>.jpg`. Each result is `PASS` (both
+right), `SECTION` (only the section right), `FAIL` (section wrong) or `ERROR`. This makes two
+TypeSafe API calls per image, currently 28 in total. It needs only `TYPESAFE_API_KEY`.
 
-Exit codes: 0 all passed, 1 at least one wrong pick or error, 2 build or server startup failed.
+Exit codes: 0 all passed, 1 at least one result that isn't `PASS`, 2 build or server startup failed.
 
 ## Deploying to Cloud Run
 

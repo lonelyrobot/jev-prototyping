@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-CategoryApi is a prototype .NET 10 Minimal API. Its main endpoint, `POST /category`, sends an uploaded image to TypeSafe's Jev model and returns which of 7 store categories the item in it belongs to, along with the probability for each category, as JSON. Only signed-in Google accounts on an allowlist can use it. The code is in `CategoryApi/`, and the unit tests are in `CategoryApi.Tests/`. `web/` is a React SPA for trying the API: sign in, drop in an image and see the results. It shares only the HTTP contract with the API, so it can move to its own repo later with `git subtree split --prefix=web`.
+CategoryApi is a prototype .NET 10 Minimal API. Its main endpoint, `POST /category`, sends an uploaded image to TypeSafe's Jev model and returns which thrift-store section the item in it belongs in and what type of item it is, each with its probabilities, as JSON. The sections and item types are a two-level tree in `CategoryApi/taxonomy.json`. Only signed-in Google accounts on an allowlist can use it. The code is in `CategoryApi/`, and the unit tests are in `CategoryApi.Tests/`. `web/` is a React SPA for trying the API: sign in, drop in an image and see the results. It shares only the HTTP contract with the API, so it can move to its own repo later with `git subtree split --prefix=web`.
 
 ## Commands
 
@@ -14,11 +14,11 @@ Run these from the repo root. `dotnet run` needs `TYPESAFE_API_KEY`, `GOOGLE_CLI
 dotnet build CategoryApi           # no API call
 dotnet test CategoryApi.Tests      # unit tests; no API key or API calls
 dotnet run --project CategoryApi   # start the API; uploads need a signed-in session, so use the UI
-CategoryApi/test-images.sh         # start the API and run all test images (one API call per image, currently 7)
+CategoryApi/test-images.sh         # start the API and run all test images (two API calls per image, currently 28)
 
 npm --prefix web install          # first run only
 (cd web && npx playwright install chromium)   # first run only, for test:e2e
-npm --prefix web run dev          # start the UI; each image dropped makes one API call
+npm --prefix web run dev          # start the UI; each image dropped makes two API calls
 npm --prefix web test             # component tests; no API key or API calls
 npm --prefix web run test:e2e     # real UI and API with stub auth and classifier; no API key or credits
 npm --prefix web run build        # type-check and build
@@ -44,13 +44,14 @@ Google only redirects back to registered URIs, so the Google OAuth client must l
 
 ## How it works
 
-- **`Program.cs`:** startup and the endpoint. It runs `ImagePreparer`, calls the classifier, sorts the probabilities and maps errors to HTTP statuses. It also serves the built UI from `wwwroot` when present (only in the Docker image), with `no-cache` on `index.html` and long caching on hashed `/assets`, and stores cookie keys in `DATA_PROTECTION_KEYS_PATH` when set.
+- **`Program.cs`:** startup and the endpoint. It loads `taxonomy.json` at startup, runs `ImagePreparer`, calls the classifier, sorts both probability lists and maps errors to HTTP statuses. It also serves the built UI from `wwwroot` when present (only in the Docker image), with `no-cache` on `index.html` and long caching on hashed `/assets`, and stores cookie keys in `DATA_PROTECTION_KEYS_PATH` when set.
 - **`Auth.cs`:** sign-in and access. Google OIDC (authorization code, `openid email` scopes) signs the user into an 8-hour session cookie. The `AllowedUser` policy requires a verified email on `AUTH_ALLOWED_EMAILS`, compared case-insensitively, and is checked on every request. Signed-out requests get 401 and unlisted users 403, never a redirect. It also maps `/auth/login`, `/auth/me`, `/auth/logout` and `/health`.
 - **`StubAuthHandler.cs`:** signs loopback requests in as a fixed allowed user, so local test runs need no Google login.
 - **`ImagePreparer.cs`:** treats uploads as untrusted. It checks the format and pixel count before decoding, auto-orients the image (Jev ignores EXIF), scales it to 280–1,568 px per side, and re-encodes it as PNG. It throws `BadImageException` if the aspect ratio is too extreme to fit both limits.
-- **`JevClassifier.cs`:** implements `IImageClassifier`. It attaches the image to `RequestOptions`, asks a single Choice question listing the categories, and sends it to the pinned model (`Model` constant). It converts `TypeSafeApiException` to `ClassifierException`.
+- **`Taxonomy.cs`:** loads and checks `taxonomy.json`: sections, each with item types, every key unique across the tree, filename-safe and without `__`, and 1–255 options per level (TypeSafe's Choice limit). A bad file stops the app at startup.
+- **`JevClassifier.cs`:** implements `IImageClassifier` by walking the tree, as TypeSafe recommends: one Choice question over the sections, then one over the chosen section's items only, so two calls per image. Each option's text is `<label>: <description>`. Both calls send the image through `RequestOptions` to the pinned model (`Model` constant). It converts `TypeSafeApiException` to `ClassifierException`. The call itself is the virtual `AskAsync`, which `JevClassifierTests` overrides.
 - **`StubClassifier.cs`:** returns a fixed result. `Program.cs` registers it instead of `JevClassifier` only when `ASPNETCORE_ENVIRONMENT=E2E`.
-- **`web/`:** `App.tsx` checks the session and shows the signed-out, not-allowed or signed-in view. `Classifier.tsx` holds the upload state, `api.ts` the requests and error messages, and `DropZone.tsx` and `Results.tsx` the UI. In development, Vite proxies `/category`, `/auth` and `/signin-oidc` to the API (`API_URL`), so the API needs no CORS and the cookie is same-origin.
+- **`web/`:** `App.tsx` checks the session and shows the signed-out, not-allowed or signed-in view. `Classifier.tsx` holds the upload state, `api.ts` the requests and error messages, and `DropZone.tsx` and `Results.tsx` the UI. `Results.tsx` shows the item and its section, then bars for the section's item types and for all sections. In development, Vite proxies `/category`, `/auth` and `/signin-oidc` to the API (`API_URL`), so the API needs no CORS and the cookie is same-origin.
 
 Each environment gets this sign-in and classifier. They're matched by exact name, so any other name gets Google.
 
@@ -87,9 +88,9 @@ One container (`Dockerfile`) on Google Cloud Run, serving the API and UI from on
 
 ## Changes that span files
 
-- **Response format:** `test-images.sh` reads `.closest` and `.confidence` from the JSON, and the endpoint tests check the same fields. `web/src/api.ts` and the Playwright tests also depend on them. Renaming a `CategoryResult` property can break all of these. Changing the route also means updating `web/vite.config.ts`.
+- **Response format:** `{section, item}`, each `{key, label, confidence, probabilities: [{key, label, probability}]}`. `test-images.sh` reads `.section.key`, `.item.key` and both confidences, and the endpoint tests check the same fields. `web/src/api.ts` and the Playwright tests also depend on them. Renaming a property of `ClassifiedItem`, `LevelResult` or `KeyProbability` can break all of these. Changing the route also means updating `web/vite.config.ts`.
 - **Auth routes:** `web/src/api.ts` calls `/auth/me` (`{email, allowed}`, or 401) and `/auth/logout`, links to `/auth/login`, and treats a 401 from `/category` as an ended session. `web/vite.config.ts` proxies `/auth` and `/signin-oidc`, and `StubAuthHandler.Email` appears in the Playwright tests.
-- **Category options:** the script compares each image's filename to the pick, so `test-files/<category>.jpg` must match the option key in the `ChoiceQuestion` dictionary. Only `.jpg` files are picked up. `web/src/categories.ts` has the label, icon and accent color for each key, and unknown keys fall back to the raw key.
+- **Sections and item types:** edit `CategoryApi/taxonomy.json`; the descriptions are what Jev sees, so a wrong pick usually means a description to sharpen. Test images are named `test-files/<section>__<item>.jpg` with keys from the file, and only `.jpg` files are picked up. `web/src/sections.ts` has an icon and accent color for each section key, and unknown keys get a neutral one; labels come from the API. `StubClassifier`'s keys and labels must exist in the file (`TaxonomyTests` checks this).
 - **Upload limits:** the accepted formats and the 20 MiB limit are duplicated in `web/src/api.ts`. The server is the authority.
 - **502 messages:** `web/src/api.ts` treats a 502 with a problem `detail` as a model error, and any other 502 as an unreachable API, because Vite's proxy returns 502 when the API is down. Keep the `detail` in the API's 502 response.
 - **Deploy contract:** `deploy.yml`'s smoke test expects `/health` to return `ok`, `/` to contain `<div id="root">`, and a signed-out upload to get 401. The `Dockerfile` copies `web/dist` into `wwwroot`. Moving `web/` to its own repo would still need it served from the API's origin (or a same-origin proxy), because of the session cookie. Cloud Run reserves some paths ending in `z`, so don't add routes like `/healthz`.

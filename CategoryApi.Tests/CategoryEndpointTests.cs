@@ -14,12 +14,20 @@ public class FakeClassifier : IImageClassifier
     public byte[]? Received { get; private set; }
     public Exception? ThrowOnCall { get; set; }
 
-    public CategoryResult Result { get; set; } = new("books", 0.9,
-    [
-        new("decor", 0.02),
-        new("books", 0.9),
-        new("art_office", 0.08),
-    ]);
+    // Deliberately unsorted, so the tests can check the endpoint's sorting.
+    public ClassifiedItem Result { get; set; } = new(
+        new LevelResult("media", "Books and media", 0.9,
+        [
+            new("decor", "Home decor", 0.02),
+            new("media", "Books and media", 0.9),
+            new("crafts_office", "Crafts and office", 0.08),
+        ]),
+        new LevelResult("books", "Books", 0.7,
+        [
+            new("magazines", "Magazines and comics", 0.2),
+            new("childrens_books", "Children's books", 0.1),
+            new("books", "Books", 0.7),
+        ]));
 
     public void Reset()
     {
@@ -27,7 +35,7 @@ public class FakeClassifier : IImageClassifier
         ThrowOnCall = null;
     }
 
-    public Task<CategoryResult> ClassifyAsync(byte[] png, CancellationToken cancellationToken)
+    public Task<ClassifiedItem> ClassifyAsync(byte[] png, CancellationToken cancellationToken)
     {
         Received = png;
         return ThrowOnCall is null ? Task.FromResult(Result) : throw ThrowOnCall;
@@ -92,28 +100,37 @@ public class CategoryEndpointTests : IClassFixture<CategoryApiFactory>
     }
 
     [Fact]
-    public async Task Valid_image_returns_the_result_as_json()
+    public async Task Valid_image_returns_the_section_and_item_as_json()
     {
         var response = await Upload(TestImages.Create(400, 300));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        Assert.Equal("books", json.RootElement.GetProperty("closest").GetString());
-        Assert.Equal(0.9, json.RootElement.GetProperty("confidence").GetDouble());
-        var first = json.RootElement.GetProperty("probabilities")[0];
-        Assert.Equal("books", first.GetProperty("category").GetString());
-        Assert.Equal(0.9, first.GetProperty("probability").GetDouble());
+        var section = json.RootElement.GetProperty("section");
+        Assert.Equal("media", section.GetProperty("key").GetString());
+        Assert.Equal("Books and media", section.GetProperty("label").GetString());
+        Assert.Equal(0.9, section.GetProperty("confidence").GetDouble());
+        var item = json.RootElement.GetProperty("item");
+        Assert.Equal("books", item.GetProperty("key").GetString());
+        Assert.Equal("Books", item.GetProperty("label").GetString());
+        Assert.Equal(0.7, item.GetProperty("confidence").GetDouble());
+        var first = item.GetProperty("probabilities")[0];
+        Assert.Equal("books", first.GetProperty("key").GetString());
+        Assert.Equal("Books", first.GetProperty("label").GetString());
+        Assert.Equal(0.7, first.GetProperty("probability").GetDouble());
     }
 
-    [Fact]
-    public async Task Probabilities_are_sorted_highest_first()
+    [Theory]
+    [InlineData("section", new[] { "media", "crafts_office", "decor" })]
+    [InlineData("item", new[] { "books", "magazines", "childrens_books" })]
+    public async Task Probabilities_are_sorted_highest_first(string level, string[] expected)
     {
         var response = await Upload(TestImages.Create(400, 300));
 
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-        var categories = json.RootElement.GetProperty("probabilities").EnumerateArray()
-            .Select(p => p.GetProperty("category").GetString());
-        Assert.Equal(["books", "art_office", "decor"], categories);
+        var keys = json.RootElement.GetProperty(level).GetProperty("probabilities").EnumerateArray()
+            .Select(p => p.GetProperty("key").GetString());
+        Assert.Equal(expected, keys);
     }
 
     [Fact]
