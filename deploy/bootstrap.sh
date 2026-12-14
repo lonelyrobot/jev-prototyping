@@ -122,8 +122,12 @@ exists gcloud iam workload-identity-pools providers describe "$PROVIDER" --locat
     --issuer-uri=https://token.actions.githubusercontent.com \
     --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.environment=assertion.environment' \
     --attribute-condition="assertion.repository == '$GITHUB_REPO' && assertion.environment == 'production'"
+# The token's subject starts with repo:OWNER/REPO, or with OWNER@ID/REPO@ID when the repository uses
+# GitHub's immutable subjects. Ask GitHub which, unless GITHUB_SUB_PREFIX is set.
+SUB_PREFIX=${GITHUB_SUB_PREFIX:-$(gh api "repos/$GITHUB_REPO/actions/oidc/customization/sub" --jq ".sub_claim_prefix // \"repo:$GITHUB_REPO\"")} ||
+  { echo "Can't read $GITHUB_REPO's token subject with gh. Set GITHUB_SUB_PREFIX, e.g. repo:$GITHUB_REPO." >&2; exit 1; }
 retry gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role=roles/iam.workloadIdentityUser \
-  --member="principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/subject/repo:$GITHUB_REPO:environment:production" >/dev/null
+  --member="principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/subject/$SUB_PREFIX:environment:production" >/dev/null
 
 # The narrowest roles that deploy: push to this repository, update this service, run it as RUN_SA.
 gcloud artifacts repositories add-iam-policy-binding "$REPO" --location="$REGION" \
