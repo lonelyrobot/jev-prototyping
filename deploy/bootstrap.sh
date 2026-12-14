@@ -26,6 +26,8 @@ SECRETS=(typesafe-api-key google-client-secret auth-allowed-emails)
 
 step() { printf '\n== %s\n' "$*"; }
 exists() { "$@" >/dev/null 2>&1; }
+# For calls on something just created or enabled, which Google can take a few minutes to accept.
+retry() { for _ in {1..17}; do "$@" 2>/dev/null && return; sleep 10; done; "$@"; }
 
 gcloud config set project "$PROJECT" >/dev/null
 PROJECT_NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
@@ -36,6 +38,12 @@ step "Enabling APIs"
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com \
   iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com storage.googleapis.com \
   billingbudgets.googleapis.com
+# A newly enabled API can take a few minutes to work, even though the enable call has returned.
+for _ in {1..30}; do
+  exists gcloud artifacts repositories list --location="$REGION" && break
+  echo "Waiting for the newly enabled APIs to start working..."
+  sleep 10
+done
 
 step "Artifact Registry repository, keeping the 10 newest images"
 exists gcloud artifacts repositories describe "$REPO" --location="$REGION" ||
@@ -114,7 +122,7 @@ exists gcloud iam workload-identity-pools providers describe "$PROVIDER" --locat
     --issuer-uri=https://token.actions.githubusercontent.com \
     --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.environment=assertion.environment' \
     --attribute-condition="assertion.repository == '$GITHUB_REPO' && assertion.environment == 'production'"
-gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role=roles/iam.workloadIdentityUser \
+retry gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" --role=roles/iam.workloadIdentityUser \
   --member="principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL/subject/repo:$GITHUB_REPO:environment:production" >/dev/null
 
 # The narrowest roles that deploy: push to this repository, update this service, run it as RUN_SA.
@@ -126,8 +134,10 @@ gcloud iam service-accounts add-iam-policy-binding "$RUN_SA" \
   --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser >/dev/null
 
 step "Budget alert at \$10 (notifies only; max instances is the real limit)"
-if [[ -z $(gcloud billing budgets list --billing-account="${BILLING#billingAccounts/}" \
-    --filter='displayName="CategoryApi"' --format='value(name)') ]]; then
+# Assigned first, so a failed lookup stops the script instead of creating a second budget.
+budgets=$(retry gcloud billing budgets list --billing-account="${BILLING#billingAccounts/}" \
+  --filter='displayName="CategoryApi"' --format='value(name)')
+if [[ -z $budgets ]]; then
   gcloud billing budgets create --billing-account="${BILLING#billingAccounts/}" --display-name=CategoryApi \
     --budget-amount=10USD --filter-projects="projects/$PROJECT" \
     --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0
