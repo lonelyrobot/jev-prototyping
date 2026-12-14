@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import type { ClassifiedItem, KeyProbability } from './api'
+import { scrollIntoViewSlowly } from './scroll'
 import { sectionStyle } from './sections'
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
@@ -26,9 +28,14 @@ function Bars({ label, rows, accent }: { label: string; rows: KeyProbability[]; 
 export default function Results({ result }: { result: ClassifiedItem }) {
   const { section, item } = result
   const style = sectionStyle(section.key)
+  const ref = useRef<HTMLElement>(null)
+
+  // Bring the results into view when they appear, which matters on a phone, where they're below
+  // the photo. Each new result mounts this again, because the loading state replaces it in between.
+  useEffect(() => (ref.current ? scrollIntoViewSlowly(ref.current) : undefined), [])
 
   return (
-    <section className="results" aria-label="Results">
+    <section className="results" aria-label="Results" ref={ref}>
       <div className="closest">
         <span className="badge" style={{ borderColor: style.accent }} aria-hidden="true">
           {style.icon}

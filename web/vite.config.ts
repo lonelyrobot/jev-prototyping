@@ -17,6 +17,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.tsx'], // e2e/ belongs to Playwright
+    include: ['src/**/*.test.{ts,tsx}'], // e2e/ belongs to Playwright
   },
 })

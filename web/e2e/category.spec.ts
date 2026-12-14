@@ -68,3 +68,16 @@ test('signed out, the page offers Google sign-in instead of the drop zone', asyn
   await expect(signIn).toHaveAttribute('href', '/auth/login')
   await expect(page.locator('.drop-zone')).toHaveCount(0)
 })
+test('on a phone-sized screen, the page scrolls down to the results', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 })
+  await openSignedIn(page)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+
+  await dropGeneratedImage(page, 400, 400)
+
+  // The scroll is animated. It ends with the results' top near the window's top, or at the bottom
+  // of the page if that comes first, so either way all of the results end up on screen.
+  const results = page.getByRole('region', { name: 'Results' })
+  await expect(results).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
+})
